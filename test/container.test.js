@@ -4,10 +4,10 @@ import { ComponentType, ContainerBuilder, MessageFlags, MessagePayload } from 'd
 import { buttonRows, selectionRow } from '../src/discord/components.js';
 import { cardPayload, choicePayload } from '../src/discord/container.js';
 
-const rows = (count, prefix) => buttonRows(Array.from({ length: count }, (_, index) => ({
+const rows = (count, prefix) => buttonRows(prefix, Array.from({ length: count }, (_, index) => ({
   id: String(index),
   label: `Кнопка ${index}`,
-})), prefix);
+})));
 
 test('serializes a gallery upload with a single container and separated button groups', async () => {
   const image = Buffer.from('png');

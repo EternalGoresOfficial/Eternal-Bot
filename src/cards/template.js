@@ -39,7 +39,7 @@ const photo = async (load, url, cls, label) => {
 };
 const badge = (image, label) => `<span class="over">${icon(image)}${label}</span>`;
 const meter = (n, total, color = '#eceefd') => `<div class="meter"><div style="width:${percent(n, total)}%;--c:${color}"></div></div>`;
-const metric = (image, label, value) => `<div class="pane tile">${badge(image, label)}<b>${value}</b></div>`;
+const metric = (image, label, value, fit = true) => `<div class="pane tile">${badge(image, label)}<b${fit ? ' data-fit' : ''}>${value}</b></div>`;
 const head = (image, title, sub) => `<div class="pane headband"><div>${icon(image)}<strong>${title}</strong></div><div class="minor">${sub}</div></div>`;
 const empty = (message) => `<div class="pane empty">${message}</div>`;
 const avatar = (p) => p?.avatar_url;
@@ -53,33 +53,39 @@ const screen = (css, body, background, mode = 'player', second) => ({ css, body,
 
 async function profile(p, load, solo) {
   const clan = solo ? null : p.clan;
+  const clanName = pick(clan?.name, clan?.tag);
   const [portrait, emblem] = await Promise.all([
     photo(load, avatar(p), '', p.username),
-    clan ? photo(load, crest(clan), '', clan.tag) : '',
+    clan ? photo(load, crest(clan), '', clanName) : '',
   ]);
   const best = p.top_achievement;
   const recent = array(p.recent_activity ?? p.recent_finishes)[0];
-  const difficulties = array(p.difficulties).filter((entry) => entry.difficulty);
-  const levels = [...difficulties].sort((a, b) => (b.completed ?? 0) - (a.completed ?? 0)).slice(0, 3);
+  const levels = array(p.difficulties).filter((entry) => entry.difficulty).slice(0, 8);
   const status = p.online === true ? 'Онлайн' : p.online === false ? 'Офлайн' : 'Статус неизвестен';
   const supporter = array(p.badges).some((entry) => /supporter/i.test(entry?.type ?? entry?.name ?? entry));
   return screen(`profile${clan ? '' : ' profileSolo'}`, `<div class="pane person">
     <div class="brand">ETERNAL-GORES</div>
-    <div class="portrait">${portrait}${supporter ? `<i title="Supporter">${icon('Star')}</i>` : ''}</div>
-    <div class="nickname">${esc(p.username)}</div>
-    <div class="status ${p.online == null ? 'unknown' : p.online ? 'online' : ''}"><i></i>${status}</div>
-    <div class="wallet"><div><span>Очки</span><b>${num(p.points)}</b></div>
-    <div><span>EPoints</span><b>${num(p.epoints)}</b></div></div>
+    <div class="profileIdentity">
+      <div class="portrait">${portrait}${supporter ? `<i title="Supporter">${icon('Star')}</i>` : ''}</div>
+      <div class="nickname">${esc(p.username)}</div>
+      <div class="status ${p.online == null ? 'unknown' : p.online ? 'online' : ''}"><i></i>${status}</div>
+      ${clan ? `<div class="profileClan"><div class="clan-logo">${emblem}</div><div><div class="caption">Клан</div><b class="truncate">${esc(clanName)}</b></div></div>` : ''}
+    </div>
+    <div class="wallet"><div><span>Очки</span><b data-fit>${num(p.points)}</b></div>
+    <div><span>EPoints</span><b data-fit>${num(p.epoints)}</b></div></div>
   </div>
-  <div class="pane tall rank">${art.rank}<b>${rank(p.rank)}</b><div class="caption">Общий рейтинг</div></div>
-  <div class="pane tall maps">${art.maps}<b>${num(p.maps_completed)}</b><div class="caption">Пройдено карт</div></div>
-  ${clan ? `<div class="pane lane clan"><div><div class="caption">Клан</div><b>${esc(clan.tag ?? clan.name)}</b></div><div class="clan-logo">${emblem}</div></div>` : ''}
-  <div class="pane lane best"><div><div class="caption">Лучший финиш</div><b>${esc(mapName(best))}</b><div class="sub">${time(best?.time_ms)} <em>·</em> ${rank(best?.rank)}</div></div><i>${art.best}</i></div>
-  <div class="pane lane hours"><i>${icon('Clock')}</i><div><div class="caption">Время в игре</div><b>${duration(playtime(p))}</b></div></div>
+  <div class="pane profileMetric rank">${art.rank}<div><div class="caption">Общий рейтинг</div><b data-fit>${rank(p.rank)}</b></div></div>
+  <div class="pane profileMetric maps">${art.maps}<div><div class="caption">Пройдено карт</div><b data-fit>${num(p.maps_completed)}</b></div></div>
+  <div class="pane lane best"><div><div class="caption">Лучший финиш</div><b>${esc(mapName(best) ?? 'Нет финишей')}</b>
+    ${best ? `<div class="sub" data-fit>${time(best.time_ms)} <em>·</em> ${rank(best.rank)}</div>` : ''}</div><i>${art.best}</i></div>
   <div class="pane lane last"><i>${icon('Flag')}</i><div><div class="caption">Последний финиш</div><b>${esc(mapName(recent) ?? 'Нет финишей')}</b>
-    ${recent ? `<div class="sub">${time(recent.time_ms)}${recent.rank > 0 ? ` · ${rank(recent.rank)}` : ''}</div>` : ''}</div></div>
+    ${recent ? `<div class="sub" data-fit>${time(recent.time_ms)}${recent.rank > 0 ? ` · ${rank(recent.rank)}` : ''}</div>` : ''}</div></div>
+  <div class="pane lane hours"><i>${icon('Clock')}</i><div><div class="caption">Время в игре</div><b data-fit>${duration(playtime(p))}</b></div></div>
   <div class="pane progress"><div class="capLine"><div class="caption">Прогресс</div>${icon('ChartNoAxesColumn')}</div>
-  ${levels.map((entry) => `<div class="level">${esc(entry.difficulty)}<span>${num(entry.completed)} <small>/ ${num(entry.total)}</small></span></div><div class="track"><div style="width:${percent(entry.completed, entry.total)}%"></div></div>`).join('') || '<span class="muted">Нет данных</span>'}</div>`, banner(p));
+    ${levels.length ? `<div class="profileLevels">${levels.map((entry) => `<div class="profileLevel">
+      <div class="level"><span class="truncate">${esc(entry.difficulty)}</span><strong data-fit>${num(entry.completed)} <small>/ ${num(entry.total)}</small></strong></div>
+      <div class="track"><div style="width:${percent(entry.completed, entry.total)}%"></div></div>
+    </div>`).join('')}</div>` : '<span class="muted profileNoLevels">Нет данных</span>'}</div>`, banner(p));
 }
 
 async function playerName(p, load) {
@@ -92,11 +98,12 @@ async function progress(p, load) {
   const pct = percent(p.maps_completed, total);
   const body = `<div class="pane gauge">${badge('Target', 'Прогресс')}
   <div class="ring" style="--pct:${pct}%"><div><b>${total && numeric(p.maps_completed) ? `${Math.round(pct)}%` : '—'}</b><span>пройдено</span></div></div>
-  <strong>${num(p.maps_completed)} <em>/ ${levels.length ? num(total) : '—'}</em></strong><div class="muted">карт всех сложностей</div>
+  <strong data-fit>${num(p.maps_completed)} <em>/ ${levels.length ? num(total) : '—'}</em></strong><div class="muted">карт всех сложностей</div>
   <div class="who">${await playerName(p, load)}</div></div>`;
   const skills = levels.slice(0, 8).map((entry, index) => {
     const color = colors[index];
-    return `<div class="pane skill" style="--c:${color}"><div><strong><i></i>${esc(entry.difficulty)}</strong><span>${num(entry.completed)}<em> / ${num(entry.total)}</em></span></div>${meter(entry.completed, entry.total, color)}</div>`;
+    return `<div class="pane skill" style="--c:${color}"><div><strong><i></i><span class="truncate">${esc(entry.difficulty)}</span></strong>
+    <span class="skillCount" data-fit>${num(entry.completed)}<em> / ${num(entry.total)}</em></span></div>${meter(entry.completed, entry.total, color)}</div>`;
   }).join('');
   return screen('progressPage', body + (skills || empty('Нет данных о сложностях')), banner(p));
 }
@@ -105,7 +112,7 @@ async function compare(one, two, load) {
   async function duelist(p, accent) {
     return `<div class="pane duelist" style="--accent:${accent}"><div class="brand">ETERNAL-GORES</div>
     ${await photo(load, avatar(p), 'cmpAvatar', p.username)}<b>${esc(p.username)}</b><div class="muted">${esc(p.clan?.tag)}</div>
-    <div class="rankmedal">${icon('Trophy')} ${rank(p.rank)}</div></div>`;
+    <div class="rankmedal">${icon('Trophy')} <span data-fit>${rank(p.rank)}</span></div></div>`;
   }
   const [left, right] = await Promise.all([duelist(one, '#bfdcff'), duelist(two, '#e1caff')]);
   const fields = [
@@ -118,7 +125,7 @@ async function compare(one, two, load) {
     const a = value(one);
     const b = value(two);
     const max = Math.max(a ?? 0, b ?? 0, 1);
-    return `<div class="duelRow"><div><strong>${format(a)}</strong><span>${label}</span><strong>${format(b)}</strong></div>
+    return `<div class="duelRow"><div class="duelValues"><strong data-fit>${format(a)}</strong><span>${label}</span><strong data-fit>${format(b)}</strong></div>
     <div class="halves">${meter(a, max, '#c4deff')}${meter(b, max, '#e1caff')}</div></div>`;
   }).join('');
   return screen('comparePage', `${left}<div class="pane versus"><div class="vs">VS</div>${rows}</div>${right}`, banner(one), 'duel', banner(two));
@@ -130,8 +137,8 @@ async function finishes(p, items, load) {
      <div class="runMap">${await photo(load, thumb(entry), 'thumb', entry.name)}
      <div class="runName"><strong>${esc(mapName(entry))}</strong>
      <small>${esc(entry.difficulty)} · ${entry.team ? 'Команда' : 'Личный'}</small></div></div>
-     <span class="date">${date(entry.finished_at)}</span><strong class="mono">${time(entry.time_ms)}</strong>
-     <div class="ranktag">${rank(entry.rank)}</div></div>`));
+     <span class="date">${date(entry.finished_at)}</span><strong class="mono" data-fit>${time(entry.time_ms)}</strong>
+     <div class="ranktag" data-fit>${rank(entry.rank)}</div></div>`));
   return screen('finishPage', head('Flag', 'Финиши по картам', await playerName(p, load)) +
     (rows.length ? `<div class="pane runList"><div class="run runLabels"><span>№</span><span>Карта</span>
      <span>Дата</span><span>Время</span><span>Место</span></div>${rows.join('')}</div>` : empty('Нет финишей')), banner(p));
@@ -150,13 +157,13 @@ async function leaderboard(model, items, load) {
       : ({ one: 'очко', few: 'очка', many: 'очков' })[plurals.select(entry.points)] || 'очков';
     const picture = await photo(load, isClan ? crest(entry) : avatar(entry),
       `winnerPhoto${isClan && crest(entry) ? ' wide' : ''}`, name(entry));
-    return `<div class="pane winner w${i + 1}"><div class="medal">${icon(i ? 'Medal' : 'Crown')} ${rank(entry.rank)}</div>
-    ${picture}<b>${esc(name(entry))}</b><div class="score">${num(entry.points)} <small>${unit}</small></div></div>`;
+    return `<div class="pane winner w${i + 1}"><div class="medal">${icon(i ? 'Medal' : 'Crown')} <span data-fit>${rank(entry.rank)}</span></div>
+    ${picture}<b>${esc(name(entry))}</b><div class="score"><span data-fit>${num(entry.points)}</span> <small>${unit}</small></div></div>`;
   }));
   const rows = items.slice(winners.length, 6).map((entry) => `<div><span>${rank(entry.rank)}</span>
     <strong>${esc(name(entry))}</strong><span>${esc(isClan ? entry.tag : entry.clan?.tag ?? entry.clan_tag)}</span>
-    <span>${num(isClan ? entry.members : entry.maps_completed)} ${icon(isClan ? 'Users' : 'Flag')}</span>
-    <strong>${num(entry.points)}</strong></div>`).join('');
+    <span class="tableCount"><span data-fit>${num(isClan ? entry.members : entry.maps_completed)}</span> ${icon(isClan ? 'Users' : 'Flag')}</span>
+    <strong data-fit>${num(entry.points)}</strong></div>`).join('');
   const lower = rows ? `<div class="pane lower"><div class="rankLabels"><span>Место</span>
     <span>${isClan ? 'Клан' : 'Игрок'}</span><span>${isClan ? 'Тег' : 'Клан'}</span>
     <span>${isClan ? 'Участники' : 'Карты'}</span><span>${model.mode === 'epoints' ? 'EPoints' : 'Очки'}</span></div>${rows}</div>` : '';
@@ -178,7 +185,7 @@ function mapInfo(model) {
     : metric('CalendarDays', 'Дата выхода', date(map.released_at));
   return screen('mapPage', `<div class="mapTitle"><div>${badge(daily ? 'Sun' : 'Map', viewLabel)}</div>
     <h1>${esc(map.name)}</h1><div class="auth">Автор · ${esc(map.author)}</div><div class="stars">${stars}</div></div>
-    <div class="mapBrand">ETERNAL-GORES</div><div class="strip">${metric('Mountain', 'Сложность', esc(map.difficulty))}
+    <div class="mapBrand">ETERNAL-GORES</div><div class="strip">${metric('Mountain', 'Сложность', esc(map.difficulty), false)}
     ${metric('Star', 'Награда', numeric(map.points) ? '+' + num(map.points) : '—')}
     ${metric('Flag', 'Финиши', num(map.finishes))}${end}</div>`, thumb(map), 'land');
 }
@@ -195,7 +202,7 @@ async function clanCard(c, list, load) {
   const facts = [
     ['Общий рейтинг', rank(c.rank)], ['Участники', capacity(c)],
     ['Очки', num(c.total_points)], ['Финиши', num(c.total_finishes)],
-  ].map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('');
+  ].map(([label, value]) => `<div><span>${label}</span><strong data-fit>${value}</strong></div>`).join('');
   const members = list.slice(0, 7).map((entry) =>
     `<li><strong>${esc(entry.username)}</strong>${entry.role === 'owner' ? '<span>Владелец</span>' : ''}<b>${num(entry.points)}</b></li>`).join('');
   return screen('clanPage', `<div class="pane clanSummary">
@@ -212,7 +219,7 @@ function members(c, list, model) {
   const rows = list.slice(0, 7).map((entry, index) =>
     `<div class="member${entry.role === 'owner' ? ' ownerRow' : ''}"><span>${offset + index + 1}</span>
     <strong>${esc(entry.username)}</strong><span>${esc(Object.hasOwn(roles, entry.role) ? roles[entry.role] : entry.role)}</span>
-    <span>${num(entry.total_finishes)}</span><strong>${num(entry.points)}</strong></div>`).join('');
+    <span data-fit>${num(entry.total_finishes)}</span><strong data-fit>${num(entry.points)}</strong></div>`).join('');
   const points = model.sort == null || model.sort === 'points' ? 'Очки ↓' : 'Очки';
   return screen('membersPage', head('Users', esc(c.name ?? c.tag), `Состав · ${capacity(c)}`) +
     `<div class="pane memberList"><div class="member cols"><span>№</span><span>Игрок</span><span>Роль</span>
@@ -229,18 +236,18 @@ function servers(model, list) {
     const where = [regionName(item.location), id].filter(Boolean).join(' · ');
     return `<div class="server"><div><strong>${esc(typeof item.map === 'object' ? item.map?.name : item.map)}</strong>
       <small>${esc(where || item.name)}</small></div><div class="srvbar">${meter(item.online, item.max_players, '#9af2e3')}</div>
-      <span>${num(item.online)} <em>/ ${num(item.max_players)}</em></span></div>`;
+      <span data-fit>${num(item.online)} <em>/ ${num(item.max_players)}</em></span></div>`;
   }).join('');
   return screen('serversPage', `<div class="pane live"><div class="brand">ETERNAL-GORES</div>${icon('Radio')}
-    <h2>${num(online)}</h2><span>Игроков онлайн</span><div class="livefoot">
-    <span>Регион <strong>${esc(regionName(model.region) || 'Все')}</strong></span>
-    <span>Серверов <strong>${num(model.total ?? list.length)}</strong></span></div></div>
+    <h2 data-fit>${num(online)}</h2><span>Игроков онлайн</span><div class="livefoot">
+    <span>Регион <strong class="truncate">${esc(regionName(model.region) || 'Все')}</strong></span>
+    <span>Серверов <strong data-fit>${num(model.total ?? list.length)}</strong></span></div></div>
     <div class="pane serverList"><div class="serverHeading">${icon('Server')}<strong>Серверы</strong><span>По числу игроков</span></div>
     ${rows || '<div class="empty">Нет серверов</div>'}</div>`, model.background, 'podium');
 }
 
 const cardCss = `
-.photoFallback{display:grid;place-items:center;flex:none;background:linear-gradient(140deg,#696779,#1f202d);color:#fff;font-weight:800}
+.photoFallback{display:grid;place-items:center;flex:none;background:linear-gradient(140deg,#6a6a6a,#232323);color:#fff;font-weight:800}
 .portrait .photoFallback,.clan-logo .photoFallback{width:100%;height:100%;border-radius:inherit}
 .portrait .photoFallback,.cmpAvatar.photoFallback{font-size:4cqw}
 .clanEmblem.photoFallback,.thumb.photoFallback{font-size:2.5cqw}
@@ -251,7 +258,7 @@ const cardCss = `
 .lower strong,.lower span,.truncate,.auth,.tile b{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lane>div:first-child,.lane.hours>div,.lane.last>div,.clanIdentity>div,.clanOwner>div,
 .headband .minor,.mapTitle,.who{min-width:0}
-.headband .minor{max-width:50%}
+.headband .minor{max-width:50%;flex:none}
 .clanRoster li b,.clanRoster li span{flex:none}
 .clanSummary p,.mapTitle h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .mapTitle{right:4cqw}
@@ -278,8 +285,7 @@ function fallback(right) {
   canvas.height = 260;
   const ctx = canvas.getContext('2d');
   const wash = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  const palette = mode === 'guide' ? ['#43587f', '#293752', '#352c51']
-    : right ? ['#584966', '#3d3347', '#181921'] : ['#5a6477', '#30394a', '#181921'];
+  const palette = right ? ['#555555', '#363636', '#191919'] : ['#636363', '#383838', '#191919'];
   wash.addColorStop(0, palette[0]);
   wash.addColorStop(.55, palette[1]);
   wash.addColorStop(1, palette[2]);
@@ -287,7 +293,7 @@ function fallback(right) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (mode === 'guide') {
     for (let band = 0; band < 8; band++) {
-      ctx.fillStyle = band % 2 ? '#c8dfff0e' : '#120e3b20';
+      ctx.fillStyle = band % 2 ? '#ffffff0e' : '#10101020';
       ctx.beginPath();
       ctx.moveTo(band * 87 - 260, canvas.height);
       ctx.lineTo(band * 87 + 58, 0);
@@ -306,6 +312,20 @@ async function backgroundData(url, right) {
   }
   return fallback(right);
 }
+function fitCardValues() {
+  for (const element of document.querySelectorAll('#card [data-fit], .lower>div:not(.rankLabels)>span:first-child')) {
+    const available = element.clientWidth;
+    if (available < 2) continue;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    for (let pass = 0; pass < 3; pass++) {
+      const width = range.getBoundingClientRect().width;
+      if (width <= available) break;
+      const fontSize = parseFloat(getComputedStyle(element).fontSize);
+      element.style.fontSize = (fontSize * (available - 1) / width) + 'px';
+    }
+  }
+}
 (async () => {
   try {
     await Promise.all([
@@ -314,6 +334,7 @@ async function backgroundData(url, right) {
       backgroundData(assets[key], false).then((url) => { assets[key] = url; }),
       mode === 'duel' && backgroundData(assets['second-banner'], true).then((url) => { assets['second-banner'] = url; }),
     ]);
+    fitCardValues();
     await drawGlass(key, mode, revision);
   } catch {
     document.getElementById('optics').hidden = true;

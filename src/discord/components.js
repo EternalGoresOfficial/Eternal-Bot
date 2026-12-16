@@ -26,16 +26,32 @@ export const profileLink = (id, label = 'На сайте') => link(`/profile/id/
 export const clanLink = id => link(`/clans/${encodeURIComponent(id)}`, 'На сайте');
 export const mapLink = id => link(`/maps/${encodeURIComponent(id)}/preview`, 'На сайте');
 
-export function buttonRows(items, prefix) {
+export function buttonRows(prefix, ...groups) {
+  const buttons = [];
+  const groupEnds = [];
+  for (const group of groups) {
+    for (const item of group.filter(Boolean)) {
+      const button = new ButtonBuilder().setLabel(limit(item.label));
+      if (item.emoji) button.setEmoji(item.emoji);
+      if (item.url) button.setStyle(ButtonStyle.Link).setURL(item.url);
+      else if (item.id) button.setStyle(item.primary ? ButtonStyle.Primary : ButtonStyle.Secondary).setCustomId(`${prefix}:${item.id}`);
+      else continue;
+      buttons.push(button);
+    }
+    groupEnds.push(buttons.length);
+  }
+
+  const maxButtons = 5;
   const rows = [];
-  for (const item of items.filter(Boolean)) {
-    const button = new ButtonBuilder().setLabel(limit(item.label));
-    if (item.emoji) button.setEmoji(item.emoji);
-    if (item.url) button.setStyle(ButtonStyle.Link).setURL(item.url);
-    else if (item.id) button.setStyle(item.primary ? ButtonStyle.Primary : ButtonStyle.Secondary).setCustomId(`${prefix}:${item.id}`);
-    else continue;
-    if (!rows.length || rows.at(-1).components.length === 5) rows.push(new ActionRowBuilder());
-    rows.at(-1).addComponents(button);
+  for (let start = 0; start < buttons.length;) {
+    const remaining = buttons.length - start;
+    const followingRows = Math.ceil(remaining / maxButtons) - 1;
+    // Keep at least two buttons per row when possible and prefer a break between groups.
+    const earliest = start + Math.max(2, remaining - followingRows * maxButtons);
+    const latest = start + Math.min(maxButtons, remaining - followingRows * 2);
+    const end = groupEnds.findLast(index => index >= earliest && index <= latest) ?? latest;
+    rows.push(new ActionRowBuilder().addComponents(buttons.slice(start, end)));
+    start = end;
   }
   return rows;
 }

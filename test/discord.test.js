@@ -46,6 +46,9 @@ function children(payload) {
 }
 
 const controls = payload => children(payload).flatMap(row => row.components ?? []);
+const controlRowIds = event => children(event.calls.at(-1)[1])
+  .filter(row => row.type === ComponentType.ActionRow)
+  .map(row => row.components.map(control => control.custom_id?.split(':').at(-1) ?? control.label));
 function componentData(event, action) {
   const payload = event.calls.findLast(([method]) => method === 'edit')[1];
   return controls(payload).find(item => item.custom_id?.endsWith(`:${action}`));
@@ -86,6 +89,9 @@ await test('home is private and refreshes the caller’s choice, list pages keep
   assert.equal(homeIds.at(-1), 3);
   const maps = click(refreshed, 'latestMaps');
   await handle(maps);
+  assert.deepEqual(controlRowIds(maps), [
+    ['select'], ['next', 'back', 'refresh', 'help', 'На сайте'],
+  ]);
   const next = click(maps, 'next');
   await handle(next);
   const selected = interaction('select', { customId: component(next, 'select'), values: ['0'] });
@@ -96,7 +102,8 @@ await test('home is private and refreshes the caller’s choice, list pages keep
   assert.match(contents(back), /Страница 2 из 2/);
   const unbound = interaction('command', { commandName: 'home', owner: 'guest' });
   await handle(unbound);
-  assert.ok(component(unbound, 'settings'));
+  assert.equal(componentData(unbound, 'settings').label, 'Привязать профиль');
+  assert.equal(component(unbound, 'mine'), undefined);
   assert.equal(homeIds.at(-1), undefined);
 });
 
@@ -124,7 +131,10 @@ await test('records switch mode, reset page, open the player and return to the s
   assert.match(contents(back), /Личный зачёт/);
   const map = click(back, 'map');
   await handle(map);
-  assert.ok(component(map, 'records'));
+  assert.equal(component(map, 'records'), undefined);
+  const records = click(map, 'back');
+  await handle(records);
+  assert.equal(states.at(-1).mode, 'solo');
 });
 
 await test('player and clan analytics work with saved defaults, partner selection and history controls', async () => {
@@ -173,11 +183,11 @@ await test('saved defaults cover progress, finishes, comparison and clan command
 });
 
 await test('a spectator can compare privately and browse without consuming the shared card', async () => {
-  const preferences = new Map([['author', 1], ['viewer', 2]]);
+  const preferences = new Map([['author', 8], ['viewer', 2], ['same-player', 1]]);
   const { handle, states } = setup({}, { preferences });
-  const source = command('profile');
+  const source = command('profile', { player: 'one' });
   await handle(source);
-  const own = click(source, 'compare-me');
+  const own = click(source, 'compare-me', 'same-player');
   await handle(own);
   assert.match(contents(own), /ваш сохранённый профиль/);
   const other = click(source, 'compare-me', 'viewer');
@@ -198,6 +208,44 @@ await test('a spectator can compare privately and browse without consuming the s
   await handle(normal);
   assert.equal(normal.calls[0][0], 'update');
   assert.equal(states.at(-1).view, 'finishes');
+});
+
+await test('own and unbound profiles offer manual comparison without a personal shortcut', async () => {
+  const preferences = new Map([['author', 1], ['viewer', 2]]);
+  const { handle, states } = setup({}, { preferences });
+  for (const event of [command('profile'), command('player', { player: 'one' }),
+    interaction('command', { commandName: 'profile', args: { player: 'one' }, owner: 'guest' })]) {
+    await handle(event);
+    assert.equal(component(event, 'compare-me'), undefined);
+    assert.ok(component(event, 'compare-modal'));
+  }
+  const own = command('profile');
+  await handle(own);
+  const viewerButton = click(own, 'compare-modal', 'viewer');
+  await handle(viewerButton);
+  assert.equal(viewerButton.calls[0][0], 'modal');
+  const modal = interaction('modal', { customId: viewerButton.customId, owner: 'viewer', fields: { getTextInputValue: () => 'two' } });
+  await handle(modal);
+  assert.deepEqual(modal.calls[0], ['defer', { flags: MessageFlags.Ephemeral }]);
+  assert.deepEqual(states.at(-1), { view: 'compare', page: 1, id: 1, otherId: 2 });
+  const back = click(modal, 'back', 'viewer');
+  await handle(back);
+  assert.ok(component(back, 'compare-me'));
+});
+
+await test('the compare shortcut checks the current saved profile and disappears on refresh', async () => {
+  const preferences = new Map([['author', 2]]);
+  const { handle, states } = setup({}, { preferences });
+  const source = command('profile', { player: 'one' });
+  await handle(source);
+  const stale = click(source, 'compare-me');
+  preferences.set('author', 1);
+  await handle(stale);
+  assert.match(contents(stale), /ваш сохранённый профиль/);
+  assert.equal(states.length, 1);
+  const refreshed = click(source, 'refresh');
+  await handle(refreshed);
+  assert.equal(component(refreshed, 'compare-me'), undefined);
 });
 
 await test('the viewer personal result follows the selected ranking and does not leak to the author', async () => {
@@ -221,6 +269,32 @@ await test('the viewer personal result follows the selected ranking and does not
   }
 });
 
+await test('a personal panel keeps settings and Back after unlinking and retains its weekly ranking', async () => {
+  const preferences = new Map([['author', 8]]);
+  const { handle, states } = setup({ personal: async state => {
+    assert.equal(state.mode, 'weekly');
+    return { view: 'clans', mode: state.mode, isMember: false };
+  } }, { preferences });
+  const players = command('top', { subcommand: 'players', mode: 'weekly' });
+  await handle(players);
+  const clans = click(players, 'clans');
+  await handle(clans);
+  assert.equal(states.at(-1).mode, 'weekly');
+  assert.equal(component(clans, 'points'), undefined);
+  const mine = click(clans, 'personal');
+  await handle(mine);
+  assert.match(contents(mine), /нет клана/);
+  preferences.delete('author');
+  const refreshed = click(mine, 'refresh');
+  await handle(refreshed);
+  assert.match(contents(refreshed), /профиль не выбран/);
+  assert.equal(componentData(refreshed, 'settings').label, 'Привязать профиль');
+  const back = click(refreshed, 'back');
+  await handle(back);
+  assert.equal(states.at(-1).mode, 'weekly');
+  assert.match(contents(back), /Топ кланов/);
+});
+
 await test('map personal result keeps the original daily ID, partial errors and safe replay links', async () => {
   const { handle } = setup({ personal: async state => {
     assert.equal(state.mapId, 10);
@@ -233,6 +307,7 @@ await test('map personal result keeps the original daily ID, partial errors and 
   await handle(result);
   assert.match(contents(result), /1:04\.321.*\+0:01\.111/);
   assert.match(contents(result), /временно недоступны/);
+  assert.deepEqual(controlRowIds(result), [['mine', 'Личный реплей', 'back', 'refresh', 'help']]);
   assert.ok(controls(result.calls.at(-1)[1]).some(entry => entry.url?.endsWith('/replay/1/10/64321')));
 });
 
@@ -286,6 +361,7 @@ await test('help searches use modals and return to the menu, with private bindin
   await handle(mine);
   assert.equal(mine.calls[0][1].flags, MessageFlags.Ephemeral);
   assert.equal(states.at(-1).id, 2);
+  assert.equal(component(mine, 'compare-me'), undefined);
 });
 
 await test('server list opens a paginated roster, restores page after a map visit and keeps names safe', async () => {
@@ -294,23 +370,26 @@ await test('server list opens a paginated roster, restores page after a map visi
     if (state.view === 'server') {
       assert.equal(state.serverId, 'opaque');
       return { server: { name: 'East', location: 'eu:ru', online: 17, spectators: 2, max_players: 64, map: 'A' },
-        mapId: 3, items: Array.from({ length: 17 }, (_, i) => ({ name: '@everyone ' + i })) };
+        mapId: 3, items: Array.from({ length: 33 }, (_, i) => ({ name: '@everyone ' + i })) };
     }
     return { ...state, map: { name: 'A', id: state.id } };
   } });
   const source = command('servers');
   await handle(source);
+  assert.deepEqual(controlRowIds(source), [['select'], ['mine', 'refresh', 'help', 'На сайте']]);
   const server = interaction('select', { customId: component(source, 'select'), values: ['0'] });
   await handle(server);
   assert.doesNotMatch(contents(server), /@everyone/);
+  assert.deepEqual(controlRowIds(server), [['map', 'next'], ['back', 'refresh', 'help', 'На сайте']]);
   const next = click(server, 'next');
   await handle(next);
-  assert.match(contents(next), /Страница 2 из 2/);
+  assert.match(contents(next), /Страница 2 из 3/);
+  assert.deepEqual(controlRowIds(next), [['map', 'previous', 'next'], ['back', 'refresh', 'help', 'На сайте']]);
   const map = click(next, 'map');
   await handle(map);
   const back = click(map, 'back');
   await handle(back);
-  assert.match(contents(back), /Страница 2 из 2/);
+  assert.match(contents(back), /Страница 2 из 3/);
 });
 
 await test('selecting an ambiguous second player keeps the previously resolved first player', async () => {
@@ -589,7 +668,13 @@ await test('paginates finishes, opens a map and restores the same page', async (
   const map = interaction('select', { customId: component(page2, 'select'), values: ['0'] });
   await handle(map);
   assert.match(contents(map), /Карта · Map/);
-  const back = interaction('button', { customId: component(map, 'back') });
+  assert.equal(component(map, 'finishes'), undefined);
+  const daily = click(map, 'daily');
+  await handle(daily);
+  assert.equal(component(daily, 'finishes'), undefined);
+  const restoreMap = click(daily, 'back');
+  await handle(restoreMap);
+  const back = click(restoreMap, 'back');
   await handle(back);
   assert.match(contents(back), /Страница 2/);
 });
@@ -666,12 +751,62 @@ await test('uses text without rendering when the bot cannot attach files', async
   assert.deepEqual(event.calls.at(-1)[1].files, []);
 });
 
+await test('profile text and image description show the clan name, finishes and up to eight difficulties', async () => {
+  const { handle } = setup({ load: async state => ({ ...state, player: {
+    ...player(state.id), clan: { id: 12, name: 'Full Clan Name', tag: 'ABC' },
+    top_achievement: { name: 'Best Map', time_ms: 41000, rank: 1 },
+    recent_activity: [{ map_id: 14, map_name: 'Recent Map', time_ms: 54000, rank: 2 }],
+    difficulties: [{ total: 3 }, ...Array.from({ length: 9 }, (_, i) => ({
+      difficulty: `Difficulty ${i + 1}`, completed: i, total: 15,
+    }))],
+  } }) }, { render: async () => Buffer.from('mock PNG') });
+  const args = { player: 'one' };
+  const fallback = interaction('command', { commandName: 'profile', args, appPermissions: { has: () => false } });
+  await handle(fallback);
+  const rendered = command('profile', args);
+  await handle(rendered);
+  const gallery = children(rendered.calls.at(-1)[1]).find(child => child.type === ComponentType.MediaGallery);
+  const alt = gallery.items[0].description;
+  assert.ok(alt.length <= 1024);
+  for (const summary of [contents(fallback), alt]) {
+    assert.match(summary, /Клан Full Clan Name/);
+    assert.doesNotMatch(summary, /Клан ABC/);
+    assert.match(summary, /Лучший финиш Best Map · 0:41.000 · #1/);
+    assert.match(summary, /Последний финиш Recent Map · 0:54.000 · #2/);
+    assert.match(summary, /Difficulty 1 0\/15.*Difficulty 8 7\/15/);
+    assert.doesNotMatch(summary, /Difficulty 9/);
+  }
+});
+
 await test('does not load or render a comparison between two queries for the same player', async () => {
-  const { handle, states } = setup();
-  const event = command('compare', { player: 'one', opponent: '#1' });
-  await handle(event);
+  const { handle, states } = setup({}, { preferences: new Map([['author', 1]]) });
+  for (const options of [{ player: 'one', opponent: '#1' }, { opponent: '#1' }]) {
+    const event = command('compare', options);
+    await handle(event);
+    assert.match(contents(event), /выберите двух разных игроков/);
+  }
   assert.deepEqual(states, []);
-  assert.match(contents(event), /выберите двух разных игроков/);
+});
+
+await test('comparison modal rejects the current profile and removes it from ambiguous opponents', async () => {
+  const { handle, states } = setup({ resolve: async (kind, query) => query === 'ambiguous'
+    ? [{ id: 1, name: 'Current' }, { id: 2, name: 'Other' }] : [{ id: 1, name: 'Current' }] });
+  const profile = command('profile', { player: 'one' });
+  await handle(profile);
+  const customId = component(profile, 'compare-modal');
+  const duplicate = interaction('modal', { customId, fields: { getTextInputValue: () => '#1' } });
+  await handle(duplicate);
+  assert.deepEqual(duplicate.calls.map(([method]) => method), ['update', 'followup']);
+  assert.match(contents(duplicate), /выберите двух разных игроков/);
+  assert.equal(states.length, 1);
+
+  const ambiguous = interaction('modal', { customId, fields: { getTextInputValue: () => 'ambiguous' } });
+  await handle(ambiguous);
+  const selector = componentData(ambiguous, 'select');
+  assert.deepEqual(selector.options.map(option => option.label), ['Other']);
+  const selection = interaction('select', { customId: selector.custom_id, values: ['0'] });
+  await handle(selection);
+  assert.deepEqual(states.at(-1), { view: 'compare', page: 1, id: 1, otherId: 2 });
 });
 
 await test('profile by nickname opens the correct clan, roster and another member, then goes back', async () => {

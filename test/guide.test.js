@@ -25,3 +25,11 @@ test('карточка справки показывает команды, ал�
   assert.match(html, /<code>\/compare opponent:ник<\/code>/);
   assert.match(html, /Требуется право «Управление сервером»/);
 });
+
+test('карточка справки сохраняет примеры при отсутствии списка команд', async () => {
+  const html = await cardHtml({ view: 'help' });
+  assert.match(html, /<h1>Команды<\/h1>/);
+  assert.match(html, /<code>\/set nickname:RoflikBEST<\/code>/);
+  assert.match(html, /<code>\/profile player:RoflikBEST<\/code>/);
+  assert.doesNotMatch(html, /class="helpShortcut"|class="helpPermission"/);
+});

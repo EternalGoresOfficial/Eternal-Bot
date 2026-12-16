@@ -81,17 +81,28 @@ test('does not broaden numeric names, short names or a hidden result', async () 
 
 test('enriches the recent profile finish and avatars from public catalog and clan data', async () => {
   const responses = {
-    '/players/11': { id: 11, clan: { id: 16 }, recent_activity: [{ map_id: 731 }, { map_id: 45 }] },
+    '/players/11': { id: 11, clan: { id: 16, tag: 'ABC' }, recent_activity: [{ map_id: 731 }, { map_id: 45 }] },
     '/maps/catalog': [{ id: 731, name: 'Example map' }],
-    '/clans/16': { clan: { id: 16, avatar_url: '/clan.webp', owner_username: 'Owner', member_count: 1 } },
+    '/clans/16': { clan: { id: 16, name: 'Example clan', avatar_url: '/clan.webp', owner_username: 'Owner', member_count: 1 } },
     '/clans/16/members': { items: [{ username: 'Owner', role: 'owner', avatar_url: '/owner.webp' }] },
   };
   const service = createService(async (path) => responses[path]);
   const profile = await service.load({ view: 'profile', id: 11 });
-  assert.equal(profile.player.clan.avatar_url, '/clan.webp');
+  assert.deepEqual(profile.player.clan, { id: 16, tag: 'ABC', name: 'Example clan', avatar_url: '/clan.webp' });
   assert.deepEqual(profile.player.recent_activity, [{ map_id: 731, name: 'Example map' }, { map_id: 45 }]);
   const clan = await service.load({ view: 'clan', id: 16 });
   assert.equal(clan.clan.owner_avatar_url, '/owner.webp');
+});
+
+test('profile keeps the clan tag when the clan endpoint is unavailable and can load a name without an avatar', async () => {
+  const service = createService(async path => {
+    if (path === '/players/1') return { id: 1, clan: { id: 16, tag: 'EG' } };
+    if (path === '/players/2') return { id: 2, clan: { id: 17, tag: 'GO' } };
+    if (path === '/clans/17') return { clan: { id: 17, name: 'Gores' } };
+    throw new Error('Unavailable');
+  });
+  assert.deepEqual((await service.load({ view: 'profile', id: 1 })).player.clan, { id: 16, tag: 'EG' });
+  assert.deepEqual((await service.load({ view: 'profile', id: 2 })).player.clan, { id: 17, tag: 'GO', name: 'Gores' });
 });
 
 test('paginates finishes using lookahead and joins the map catalog', async () => {

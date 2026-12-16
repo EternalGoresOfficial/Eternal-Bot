@@ -39,9 +39,37 @@ test('profile uses live data, escapes display names and rejects unsafe media out
   });
   assert.deepEqual(urls, ['/dynamic.webp']);
   assert.match(html, /&quot;&gt;&lt;script&gt;evil\(\)&lt;\/script&gt;/);
-  assert.match(html, />Live Clan<|>Live Map</);
+  assert.match(html, />Live Clan</);
+  assert.match(html, />Live Map</);
   assert.match(html, /01:01\.302/);
   assert.doesNotMatch(html, /<script>evil\(\)|data:image\/svg\+xml|profile profileSolo|RoflikBEST/);
+});
+
+test('profile groups the clan with the player and shows every difficulty in API order', async () => {
+  const names = ['Easy', 'Main', 'Hard', 'Insane', 'Extreme', 'Jet', 'Solo', 'Mods'];
+  const counts = [2, 4, 1, 0, 3, 5, 6, 8];
+  const html = await cardHtml({
+    view: 'profile',
+    player: {
+      username: 'Игрок', online: false, clan: { name: 'Название клана', tag: 'EG', logo_url: '/clan.png' },
+      difficulties: names.map((difficulty, index) => ({ difficulty, completed: counts[index], total: 10 })),
+    },
+  }, async (url) => url === '/clan.png' ? 'data:image/png;base64,AAAA' : '');
+
+  assert.match(html, /class="nickname">Игрок<.*\s+.*>Офлайн<.*\s+.*class="profileClan".*class="clan-logo"><img.*>Название клана</);
+  assert.match(html, /class="pane profileMetric rank"[\s\S]*class="pane profileMetric maps"[\s\S]*class="pane lane best"/);
+  assert.deepEqual([...html.matchAll(/class="level"><span class="truncate">([^<]+)<\/span>/g)].map((match) => match[1]), names);
+  assert.deepEqual([...html.matchAll(/class="track"><div style="width:(\d+)%/g)].map((match) => Number(match[1])), counts.map((count) => count * 10));
+});
+
+test('profile keeps the central cards when clan or progress data is unavailable', async () => {
+  const cases = [{ view: 'profile' }, { view: 'profile-solo', player: { clan: { tag: 'EG' } } }];
+  for (const model of cases) {
+    const html = await cardHtml(model, noImage);
+    assert.doesNotMatch(html, /class="profileClan"|class="profileLevel"/);
+    assert.match(html, /class="pane lane best"><div><div class="caption">Лучший финиш<\/div><b>Нет финишей</);
+    assert.match(html, /class="muted profileNoLevels">Нет данных</);
+  }
 });
 
 test('later leaderboard pages display the real ranks in rows without medals', async () => {

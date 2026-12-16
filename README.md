@@ -51,7 +51,7 @@
 
 </details>
 
-[Открыть гайд в PNG](docs/mockups/png/help.png) · [Сценарии и ограничения](docs/COMMANDS.md) · [Этапы разработки](docs/ROADMAP.md)
+[Профиль в PNG](docs/mockups/profile.png) · [Гайд в PNG](docs/mockups/png/help.png) · [Сценарии и ограничения](docs/COMMANDS.md) · [Этапы разработки](docs/ROADMAP.md)
 
 ## Уведомления для сервера
 

@@ -18,6 +18,7 @@ const maxSessions = 1000;
 const sessionsTtl = 15 * 60 * 1000;
 
 const bindHint = 'Привяжите профиль командой `/set nickname:RoflikBEST` со своим ником.';
+const differentPlayers = 'Для сравнения выберите двух разных игроков.';
 const privateActions = new Set(['mine', 'compare-me', 'personal']);
 const searches = new Map([
   ['find-player', ['player', 'profile', 'Найти игрока', 'Ник или #ID игрока']],
@@ -72,7 +73,7 @@ function explanation(error) {
 }
 
 function selectIndex(value, count) {
-  if (!/^\d{1,2}$/.test(value ?? '')) return -1;
+  if (!/^(?:0|[1-9]\d?)$/.test(value ?? '')) return -1;
   const index = Number(value);
   return index < count ? index : -1;
 }
@@ -117,8 +118,12 @@ function navigate(session, id, value, savedId) {
     if (session.clanId) return move({ view: 'clan', id: session.clanId, playerId: state.id, sort: 'points' });
     return move({ view: id, id: state.id, playerId: state.playerId, sort: state.sort ?? 'points' });
   }
-  if (id === 'points' || id === 'clans') return move({ view: id, mode: id === 'points' ? 'points' : 'total' });
-  if (id === 'map' || id === 'daily') return move({ view: id, id: id === 'map' ? session.mapId : undefined, playerId: state.playerId });
+  if (id === 'points' || id === 'clans') {
+    const mode = state.mode === 'weekly' ? 'weekly' : id === 'points' ? 'points' : 'total';
+    return move({ view: id, mode });
+  }
+  if (id === 'daily') return move({ view: 'daily' });
+  if (id === 'map') return move({ view: 'map', id: session.mapId, playerId: state.playerId });
   if (id === 'profile' && ['clan', 'members'].includes(state.view)) {
     const playerId = state.playerId ?? session.ownerPlayerId;
     return playerId ? move({ view: id, id: playerId }) : null;
@@ -159,10 +164,10 @@ export function createHandler({ service, render, preferences = new Map(), subscr
 
   function settingsPanel(owner, id, content) {
     const key = randomUUID();
-    const components = buttonRows([
+    const components = buttonRows(`${namespace}:${key}`, [
       id && action('unlink', 'Отвязать профиль'),
       action('bind', id ? 'Сменить игрока' : 'Выбрать игрока', { primary: true }),
-    ], `${namespace}:${key}`);
+    ]);
     prune();
     sessions.set(key, { owner, settings: true, unlinkId: id, expires: now() + ttl });
     return { content, components, allowedMentions: mentionPolicy };
@@ -246,25 +251,29 @@ export function createHandler({ service, render, preferences = new Map(), subscr
     }
     while (pending.length) {
       const { kind, query, field } = pending[0];
-      const matches = await service.resolve(kind, query);
-      if (!matches.length) {
+      const results = await service.resolve(kind, query);
+      if (!results.length) {
         const error = new Error(`${titles[kind]} по запросу «${limit(query, 100)}» не найден${kind === 'map' ? 'а' : ''}. Проверьте имя или укажите #ID.`);
         error.status = 404;
         throw error;
       }
-      if (matches.length > 1) {
+      const matches = (state.view === 'compare' && field === 'otherId'
+        ? results.filter(match => match.id !== state.id) : results).slice(0, 25);
+      if (!matches.length) throw Object.assign(new Error(differentPlayers), { status: 400 });
+      // Require a selection when excluding the current player narrowed an ambiguous query.
+      if (results.length > 1) {
         Object.assign(session, { state, pending, matches, corrections });
         session.actions.add('select');
         const options = matches.map(match => ({ label: match.name, description: `#${match.id}` }));
-        const groups = [[selectionRow(options, prefix)]];
+        const controls = [selectionRow(options, prefix)];
         if (history.length) {
           session.actions.add('back');
-          groups.push(buttonRows([action('back', 'Назад', { emoji: '↩️' })], prefix));
+          controls.push(...buttonRows(prefix, [action('back', 'Назад', { emoji: '↩️' })]));
         }
         await edit(cardPayload({
           description: matches.some(match => match.suggested)
             ? `Возможно, вы имели в виду одного из этих игроков? Выберите ник для «${safe(limit(query, 100))}».`
-            : `${titles[kind]} · несколько совпадений для «${safe(limit(query, 100))}».`, groups,
+            : `${titles[kind]} · несколько совпадений для «${safe(limit(query, 100))}».`, groups: [controls],
         }));
         prune();
         sessions.set(key, { ...session, expires: now() + ttl });
@@ -275,16 +284,13 @@ export function createHandler({ service, render, preferences = new Map(), subscr
       pending = pending.slice(1);
     }
     if (state.view === 'compare' && state.id === state.otherId) {
-      const error = new Error('Для сравнения выберите двух разных игроков.');
-      error.status = 400;
-      throw error;
+      throw Object.assign(new Error(differentPlayers), { status: 400 });
     }
     if (['personal', 'server', 'home-list'].includes(state.view)) {
       let panel;
       if (state.view === 'personal') {
         const savedId = preferences.get(session.owner);
-        if (!savedId) return edit(cardPayload({ description: bindHint }));
-        const result = await service.personal({ ...state.source, mapId: state.mapId }, savedId);
+        const result = savedId && await service.personal({ ...state.source, mapId: state.mapId }, savedId);
         panel = personalPanel(result, state, savedId, prefix);
       } else if (state.view === 'home-list') {
         panel = homeListPanel(await service.load({ view: 'home' }), state, prefix);
@@ -298,10 +304,11 @@ export function createHandler({ service, render, preferences = new Map(), subscr
       return;
     }
     // Keep saved IDs out of the navigation history and resolve them again on refresh.
+    const savedId = ['home', 'profile'].includes(state.view) ? preferences.get(session.owner) : undefined;
     const model = state.view === 'help' ? guide : await service.load(state.view === 'home'
-      ? { ...state, id: preferences.get(session.owner) } : state);
+      ? { ...state, id: savedId } : state);
     state = { ...state, page: model.page ?? state.page };
-    const { groups, actions, menu } = navigation(model, state, history.at(-1) ?? false, prefix);
+    const { groups, actions, menu } = navigation(model, state, history.at(-1), prefix, savedId);
     session.actions = actions;
     const correctedNames = corrections.map(field => field === 'otherId' ? model.other : model.player)
       .filter(player => player?.username).map(player => `**${safe(player.username)}**`);

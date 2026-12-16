@@ -1,27 +1,34 @@
 const plurals = new Intl.PluralRules('ru');
 const playerUnits = { one: 'игрок', few: 'игрока', many: 'игроков', other: 'игрока' };
+const pointUnits = { one: 'очко', few: 'очка', many: 'очков', other: 'очка' };
 
 function chart(entries, { esc, num, date }) {
-  const samples = entries.filter(({ points, date: day }) => Number.isFinite(points) && Number.isFinite(Date.parse(day)))
-    .map(({ date: day, points }) => ({ day, points, stamp: Date.parse(day) }))
+  const samples = entries.map(({ date: day, points }) => ({ day, points, stamp: Date.parse(day) }))
+    .filter(({ points, stamp }) => Number.isFinite(points) && Number.isFinite(stamp))
     .sort((a, b) => a.stamp - b.stamp);
   if (!samples.length) return '<div class="dashEmpty">Нет истории за этот период</div>';
   const first = samples[0];
   const last = samples.at(-1);
   const lower = Math.min(0, ...samples.map(({ points }) => points));
   const upper = Math.max(0, ...samples.map(({ points }) => points));
-  const x = ({ stamp }) => last.stamp === first.stamp ? 300 : 14 + (stamp - first.stamp) / (last.stamp - first.stamp) * 572;
-  const y = ({ points }) => upper === lower ? 87 : 12 + (upper - points) / (upper - lower) * 150;
+  const singleDate = last.stamp === first.stamp;
+  const flat = upper === lower;
+  const x = ({ stamp }) => singleDate ? 300 : 14 + (stamp - first.stamp) / (last.stamp - first.stamp) * 572;
+  const y = ({ points }) => flat ? 87 : 12 + (upper - points) / (upper - lower) * 150;
+  const zero = y({ points: 0 });
   const line = samples.map((sample) => `${x(sample).toFixed(2)},${y(sample).toFixed(2)}`).join(' ');
-  return `<div class="dashPlot"><div class="dashScale"><span>${num(upper)}</span><span>${upper === lower ? '' : num(lower)}</span></div>
+  return `<div class="dashPlot"><div class="dashScale${flat ? ' dashScaleFlat' : ''}"><span>${num(upper)}</span>
+    ${flat ? '' : `<span>${lower < 0 ? '−' : ''}${num(Math.abs(lower))}</span>`}</div>
     <svg viewBox="0 0 600 174" preserveAspectRatio="none" role="img" aria-label="Накопленные очки за доступный период">
-      <defs><linearGradient id="pointFill" x2="0" y2="1"><stop stop-color="#92dfff" stop-opacity=".38"/><stop offset="1" stop-color="#92dfff" stop-opacity=".02"/></linearGradient></defs>
+      <defs><linearGradient id="pointFill" x2="0%" y2="100%"><stop stop-color="#92dfff" stop-opacity=".32"/><stop offset="1" stop-color="#92dfff" stop-opacity=".08"/></linearGradient></defs>
       <path d="M14 12H586M14 87H586M14 162H586" stroke="#d7ecff42" stroke-width="1" vector-effect="non-scaling-stroke" />
-      <polygon points="${x(first)},162 ${line} ${x(last)},162" fill="url(#pointFill)" />
+      ${lower < 0 && upper > 0 && zero !== 87 ? `<path d="M14 ${zero}H586" stroke="#d7ecff70" stroke-width="1" vector-effect="non-scaling-stroke" />` : ''}
+      <polygon points="${x(first)},${zero} ${line} ${x(last)},${zero}" fill="url(#pointFill)" />
       <polyline points="${line}" fill="none" stroke="#a9eaff" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
-      <ellipse cx="${x(last)}" cy="${y(last)}" rx="5" ry="5" fill="#e1faff" />
-    </svg></div>
-    <div class="dashDates"><span>${esc(date(first.day))}</span><span>${first.day === last.day ? '' : esc(date(last.day))}</span></div>`;
+      <path class="dashPoint" d="M${x(last)} ${y(last)}h.01" fill="none" stroke="#e1faff" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+    </svg>
+    <div class="dashDates${singleDate ? ' dashDatesSingle' : ''}"><span>${esc(date(first.day))}</span>
+      ${singleDate ? '' : `<span>${esc(date(last.day))}</span>`}</div></div>`;
 }
 
 export async function dashboard(model, { array, badge, banner, clanBanner, date, esc, icon, load, num, photo, rank, thumb, time }) {
@@ -52,10 +59,11 @@ export async function dashboard(model, { array, badge, banner, clanBanner, date,
       const feed = array(model.activity).slice(0, 2).map((row) => `<li><strong>${esc(row.title)}</strong><span>${date(row.date)}</span></li>`);
       const dailyBody = daily ? `<div class="dashDaily">${dailyImage}<div><strong>${esc(daily.name)}</strong>
         <span>${[daily.difficulty, daily.author].filter(Boolean).map(esc).join(' · ')}</span></div></div>` : placeholder('Карта дня недоступна');
-      const live = `<div class="dashNumbers">${key('Игроки онлайн', num(model.online))}${key('Серверы', num(model.total))}</div>`;
+      const live = model.unavailable?.includes('servers') ? placeholder('Онлайн пока недоступен')
+        : `<div class="dashNumbers">${key('Игроки онлайн', num(model.online))}${key('Серверы', num(model.total))}</div>`;
       const personal = [
         player.rank > 0 ? rank(player.rank) : '',
-        Number.isFinite(player.points) ? `${num(player.points)} очков` : '',
+        Number.isFinite(player.points) && player.points >= 0 ? `${num(player.points)} ${pointUnits[plurals.select(player.points)]}` : '',
         Number.isFinite(player.weekly_points) ? `${signed(player.weekly_points)} за неделю` : '',
       ].filter(Boolean).join(' · ');
       const playerContext = player.username || (model.unavailable?.includes('player') ? 'Профиль недоступен' : '/set · Выбрать игрока');
@@ -80,15 +88,17 @@ export async function dashboard(model, { array, badge, banner, clanBanner, date,
       const team = model.mode === 'team';
       const rows = items.slice(0, 6).map((entry) => {
         const names = array(entry.players).map(({ username }) => username).filter(Boolean);
-        const label = names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
-        return `<div class="dashRecord"><span>${rank(entry.rank)}</span><strong>${esc(label || entry.username)}</strong>
+        const label = names.slice(0, 2).join(', ');
+        const others = names.length > 2 ? `<small>+${num(names.length - 2)}</small>` : '';
+        return `<div class="dashRecord"><span>${rank(entry.rank)}</span><strong class="dashRecordName"><span>${esc(label || entry.username)}</span>${others}</strong>
           <strong class="mono">${time(entry.time_ms)}</strong><span>${date(entry.finished_at)}</span></div>`;
       });
       return card('tableDash', heading('Trophy', team ? 'Командные рекорды' : 'Личные рекорды', map.name || '',
         model.page > 1 ? `Страница ${num(model.page)}` : '') +
-        `<section class="pane dashTable${rows.length > 0 && rows.length < 3 ? ' dashTableShort' : ''}"><div class="dashRecord dashRecordLabels">
+        `<section class="pane dashTable"><div class="dashRecord dashRecordLabels">
         <span>Место</span><span>${team ? 'Команда' : 'Игрок'}</span><span>Время</span><span>Дата</span></div>
-        ${rows.join('') || placeholder('Нет рекордов')}</section>`, thumb(map), 'land');
+        ${rows.length ? `<div class="dashRecordRows" style="--dash-record-rows:${Math.max(4, rows.length)}">${rows.join('')}</div>`
+          : placeholder('Нет рекордов')}</section>`, thumb(map), 'land');
     }
     case 'clan-stats': {
       const stats = model.stats || {};

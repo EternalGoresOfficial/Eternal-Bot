@@ -11,7 +11,7 @@ function panel(prefix, lines, buttons, site) {
     action('help', 'Меню', { emoji: '🧭' }), site];
   return {
     description: lines.filter(Boolean).join('\n'),
-    groups: [buttonRows(buttons, prefix), buttonRows(footer, prefix)],
+    groups: [buttonRows(prefix, buttons, footer)],
     actions: new Set([...buttons, ...footer].filter(item => item?.id).map(item => item.id)),
   };
 }
@@ -30,6 +30,7 @@ function resultLine(title, result) {
 }
 
 export function personalPanel(result, state, savedId, prefix) {
+  if (!result) return panel(prefix, ['Сохранённый профиль не выбран.'], [action('settings', 'Привязать профиль', { primary: true })]);
   const { view, clan, member, mode, solo, team } = result;
   const user = result.username ? safe(limit(result.username, 32)) : `Игрок #${savedId}`;
   const buttons = [action('mine', 'Мой профиль', { emoji: '👤' })];
@@ -102,7 +103,9 @@ export function homeListPanel(home, { section, page: requested }, prefix) {
     ].filter(Boolean).join(' · ');
     lines.push(`**${start + index + 1}. ${safe(title)}**${detail ? '\n' + safe(limit(detail, 180)) : ''}`);
     const mapId = section === 'latestMaps' || section === 'popularMaps' ? item.id : item.mapId;
-    if (mapId) menu.push({ label: title, state: { view: 'map', id: mapId } });
+    if (Number.isInteger(mapId) && mapId > 0 && !menu.some(entry => entry.state.id === mapId)) {
+      menu.push({ label: title, state: { view: 'map', id: mapId } });
+    }
     if (section === 'news' && item.url) buttons.push(link(item.url, `Новость ${start + index + 1}`));
   });
   if (count > 1) lines.push(`-# Страница ${page} из ${count}`);
@@ -111,7 +114,7 @@ export function homeListPanel(home, { section, page: requested }, prefix) {
   const result = panel(prefix, lines, buttons, link('/', 'На сайте'));
   if (menu.length) {
     result.actions.add('select');
-    result.groups.unshift([selectionRow(menu, prefix, 'Открыть карту')]);
+    result.groups[0].unshift(selectionRow(menu, prefix, 'Открыть карту'));
   }
   return { ...result, menu, page };
 }

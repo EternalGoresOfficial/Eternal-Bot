@@ -230,7 +230,12 @@ export function createService(get) {
     return {
       ...data,
       ...(map && { recent_activity: [{ ...latest, name: map.name }, ...data.recent_activity.slice(1)] }),
-      ...(details?.avatar_url && { clan: { ...data.clan, avatar_url: details.avatar_url } }),
+        ...(details && { clan: {
+          ...data.clan,
+          ...(details.name && { name: details.name }),
+          ...(details.avatar_url && { avatar_url: details.avatar_url }),
+          ...(details.logo_url && { logo_url: details.logo_url }),
+        } }),
     };
   }
 

@@ -49,6 +49,126 @@ const cases = [
   { view: 'clan-activity', clan, items: [] },
 ];
 
+// Measure the actual browser layout, including states where the API has no
+// images, long names, or a full last page. No screenshots needed for this pass.
+const longName = 'Жёлтый маяк • Longname'.repeat(3);
+const longPlayer = {
+  ...player, username: longName, rank: 12845, points: 112345, maps_completed: 1234,
+  clan: { ...player.clan, name: longName }, top_achievement: { ...player.top_achievement, name: longName },
+};
+const longMap = { ...map, name: longName, author: longName };
+const longClan = { ...clan, name: longName, owner_username: longName, description: longName.repeat(3) };
+const fullPage = items.map(item => ({
+  ...item, name: longName, username: longName, map: longName, title: longName,
+  date: item.finished_at, description: longName, points: 123456, total_finishes: 12345,
+}));
+const edgeCases = [
+  { view: 'profile', player: longPlayer },
+  { view: 'profile', player: { ...other, online: false, difficulties: [] } },
+  { view: 'progress', player: { ...longPlayer, difficulties: [] } },
+  { view: 'compare', player: longPlayer, other },
+  { view: 'finishes', player: longPlayer, items: fullPage },
+  { view: 'clans', page: 2, items: fullPage },
+  { view: 'points', items: fullPage },
+  { view: 'points', items: [] },
+  { view: 'map', map: longMap, record: { time_ms: 7385817 } },
+  { view: 'daily', map: null },
+  { view: 'clan', clan: longClan, items: fullPage },
+  { view: 'members', clan: longClan, items: fullPage },
+  { view: 'servers', items: fullPage },
+  { view: 'home', daily: { map: longMap }, player: longPlayer, news: fullPage, activity: fullPage,
+    popularMaps: fullPage, latestMaps: fullPage, online: 1050, total: 123 },
+  { view: 'stats', player: longPlayer, history: [], partners: fullPage },
+  { view: 'records', map: longMap, mode: 'team', items: fullPage.slice(0, 1) },
+  { view: 'clan-stats', clan: longClan, stats: { top_members: fullPage } },
+  { view: 'clan-activity', page: 2, clan: longClan, items: fullPage },
+  { view: 'clan-history', clan: longClan, items: fullPage },
+];
+
+async function checkGeometry(browser) {
+  const page = await browser.newPage({ viewport: { width: 980, height: 600 }, offline: true });
+  const failures = [];
+  try {
+    for (const model of [...cases, ...edgeCases]) {
+      // Start with a new Window so readyView cannot leak between cards.
+      await page.goto('about:blank');
+      await page.setContent(await cardHtml(model, async () => ''));
+      await page.waitForFunction(() => window.readyView === true, undefined, { timeout: 6000 });
+      const issues = await page.evaluate((levelCount) => {
+        const card = document.querySelector('#card');
+        const bounds = card.getBoundingClientRect();
+        const problems = [];
+        if (card.querySelector('#optics').hidden) problems.push('Failed to draw glass');
+        for (const pane of card.querySelectorAll('.pane')) {
+          const box = pane.getBoundingClientRect();
+          if (box.left < bounds.left || box.right > bounds.right || box.top < bounds.top || box.bottom > bounds.bottom ||
+              !box.width || !box.height) problems.push(pane.className + ' outside card');
+          if (pane.scrollHeight > pane.clientHeight + 1 || pane.scrollWidth > pane.clientWidth + 1) {
+            problems.push(pane.className + ' overflow ' + [pane.scrollWidth - pane.clientWidth, pane.scrollHeight - pane.clientHeight]);
+          }
+          // Only the canvas samples banner colours. A CSS tint here would
+          // recolour every banner, including black-and-white ones.
+          const style = getComputedStyle(pane);
+          const fill = style.backgroundColor + ' ' + style.backgroundImage;
+          for (const [color, r, g, b, alpha] of fill.matchAll(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/g)) {
+            if (Math.max(r, g, b) - Math.min(r, g, b) > 3 || Number(alpha ?? 1) >= 1) {
+              problems.push(pane.className + ' tinted or opaque fill ' + color);
+            }
+          }
+        }
+        if (card.classList.contains('profile')) {
+          const box = selector => card.querySelector(selector).getBoundingClientRect();
+          const progress = box('.progress');
+          const person = box('.person');
+          const rank = box('.rank');
+          const maps = box('.maps');
+          const best = box('.best');
+          if (Math.abs(progress.top - person.top) > 1 || Math.abs(progress.bottom - person.bottom) > 1 ||
+              best.top < Math.max(rank.bottom, maps.bottom) || best.right > progress.left ||
+              rank.left < person.right || Math.abs(rank.height - maps.height) > 1) {
+            problems.push('Misaligned profile columns');
+          }
+          const levels = card.querySelectorAll('.progress .level');
+          if (levels.length !== levelCount) problems.push('Missing difficulty rows');
+          for (const level of levels) {
+            const rect = level.getBoundingClientRect();
+            if (!rect.height || rect.bottom > progress.bottom || rect.top < progress.top) problems.push('Clipped difficulty');
+          }
+          if (card.querySelector('.profileClan') && box('.profileClan').top < box('.status').bottom) {
+            problems.push('Clan overlaps status');
+          }
+        }
+        // All columns use the same baselines, even the shorter subscription list.
+        const columns = [...card.querySelectorAll('.helpGroup dl')];
+        if (columns.length) {
+          const first = columns[0].children;
+          for (const column of columns) {
+            [...column.children].forEach((row, i) => {
+              for (const selector of ['dt', 'dd']) {
+                const cell = row.querySelector(selector);
+                const reference = first[i].querySelector(selector);
+                const box = cell.getBoundingClientRect();
+                const line = row.getBoundingClientRect();
+                if (Math.abs(box.top - reference.getBoundingClientRect().top) > 1 ||
+                    box.top <= line.top || box.bottom >= line.bottom ||
+                    cell.scrollWidth > cell.clientWidth + 1 || cell.scrollHeight > cell.clientHeight + 1) {
+                  problems.push('Misaligned or clipped guide cell: ' + cell.textContent);
+                }
+              }
+            });
+          }
+        }
+        return problems;
+      }, model.player?.difficulties?.length);
+      if (issues.length) failures.push({ view: model.view, edge: edgeCases.includes(model), issues });
+    }
+    assert.deepEqual(failures, [], 'Layout issues: ' + JSON.stringify(failures));
+    console.log(cases.length + edgeCases.length, 'card layouts checked');
+  } finally {
+    await page.close();
+  }
+}
+
 let browser;
 const fixtureRoot = process.env.CARD_FIXTURES ?? fileURLToPath(new URL('../docs/mockups/', import.meta.url));
 const missing = new Set();
@@ -80,6 +200,7 @@ try {
     console.log(model.view, png.length, 'bytes');
   }
   assert.deepEqual([...missing], [], 'Missing offline test images');
+  await checkGeometry(browser);
   const page = await browser.newPage({ viewport: { width: 980, height: 600 }, offline: true });
   try {
     await page.setContent(await cardHtml({ view: 'compare', player, other }, async () => ''));
