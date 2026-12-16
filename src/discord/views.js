@@ -19,7 +19,8 @@ function cycle(current, choices) {
   return choices[(choices.indexOf(current) + 1) % choices.length];
 }
 
-export const nextMode = state => cycle(state.mode, state.view === 'points' ? ['points', 'epoints', 'weekly'] : ['total', 'weekly']);
+export const nextMode = state => cycle(state.mode, state.view === 'records' ? ['solo', 'team']
+  : state.view === 'points' ? ['points', 'epoints', 'weekly'] : ['total', 'weekly']);
 export const nextSort = state => cycle(state.sort, ['points', 'name', 'joined']);
 
 export function ownerId(model) {
@@ -44,6 +45,29 @@ function score(player) {
 export function fallback(model, state) {
   const { player, other, clan, map, record, items = [] } = model;
   switch (state.view) {
+    case 'home':
+      return ['**Eternal Gores**', player && `${name(player)} · ${rank(player.rank)} · Очки недели ${number(player.weekly_points)}`,
+        `Карта дня · ${name(model.daily?.map)} · Игроков онлайн ${number(model.online)}`,
+        `Новые карты · ${model.latestMaps?.slice(0, 3).map(name).join(', ') || '—'}`,
+        `Популярные · ${model.popularMaps?.slice(0, 3).map(name).join(', ') || '—'}`,
+        model.news?.length && safe(model.news[0].title), model.activity?.length && safe(model.activity[0].title)].filter(Boolean).join('\n');
+    case 'stats':
+      return [`**Динамика · ${name(player)}**`, model.period && safe(model.period),
+        `Набрано за период · ${number(model.delta)}`, '**Напарники**',
+        rows(model.partners ?? [], item => `${name(item)} · ${number(item.finishes)}`, 'Нет данных')].filter(Boolean).join('\n');
+    case 'records':
+      return `**${name(map)} · ${state.mode === 'team' ? 'Командный зачёт' : 'Личный зачёт'}** · ${page(model)}\n` +
+        rows(items, item => `${rank(item.rank)} · ${item.players?.map(name).join(', ') || name(item)} · ${time(item.time_ms)} · ${date(item.finished_at)}`, 'Пока нет результатов.');
+    case 'clan-stats': {
+      const stats = model.stats;
+      return [`**Статистика · ${name(clan)}**`, `За неделю · ${number(stats.points_gained_this_week)} · За месяц · ${number(stats.points_gained_this_month)}`,
+        `Всего очков · ${number(stats.total_points)} · Финиши · ${number(stats.total_finishes)}`,
+        rows(stats.top_members ?? [], item => `${name(item)} · ${number(item.points)}`, '')].join('\n');
+    }
+    case 'clan-history':
+    case 'clan-activity':
+      return `**${name(clan)} · ${state.view === 'clan-history' ? 'История состава' : 'Финиши'}** · ${page(model)}\n` +
+        rows(items, item => [date(item.date), safe(item.title), item.description && safe(item.description)].filter(Boolean).join(' · '), 'Нет событий.');
     case 'profile':
       return `**Профиль · ${name(player)}**\n${score(player)}\nОчки недели ${number(player.weekly_points)} · ${player.clan ? `Клан ${safe(player.clan.tag ?? player.clan.name)}` : 'Без клана'}`;
     case 'progress':
@@ -76,6 +100,7 @@ function layout(model, state, previous) {
       contextButton('profile', label, '👤');
   const profile = toProfile(player?.id ?? state.id);
   const progress = contextButton('progress', 'Прогресс', '📈');
+  const stats = contextButton('stats', 'Динамика', '📊');
   const finishes = contextButton('finishes', 'Финиши', '🏁');
   const compare = contextButton('compare-modal', 'Сравнить', '⚔️');
   const mine = contextButton('mine', 'Мой профиль', '👤');
@@ -86,8 +111,20 @@ function layout(model, state, previous) {
     (model.page ?? 1) > 1 && contextButton('previous', 'Предыдущие', '◀️'),
     model.hasNext && contextButton('next', 'Далее', '▶️'),
   ];
+  const analytics = [
+    state.view !== 'clan-stats' && contextButton('clan-stats', 'Статистика', '📊'),
+    state.view !== 'clan-history' && contextButton('clan-history', 'История', '📜'),
+    state.view !== 'clan-activity' && contextButton('clan-activity', 'Финиши', '🏁'),
+  ];
   switch (state.view) {
+    case 'home': return [[
+      mine, contextButton('daily', 'Карта дня', '☀️', true), contextButton('servers', 'Серверы', '📡'),
+    ], [
+      contextButton('latestMaps', 'Новые карты'), contextButton('popularMaps', 'Популярные'),
+      contextButton('news', 'Новости'), contextButton('activity', 'Финиши'),
+    ], [contextButton('settings', 'Настройки', '⚙️'), link('/', 'На сайте')]];
     case 'help': return [[
+      contextButton('home', 'Главная', '🏠', true),
       mine,
       contextButton('find-player', 'Найти игрока', '🔎'),
       contextButton('find-clan', 'Найти клан', '🛡️'),
@@ -100,9 +137,10 @@ function layout(model, state, previous) {
       contextButton('settings', 'Настройки', '⚙️'),
       link('/', 'На сайте'),
     ]];
-    case 'profile': return [[progress, finishes, clanButton],
+    case 'profile': return [[progress, stats, finishes, clanButton],
       [contextButton('compare-me', 'Сравнить со мной', '⚔️', true), compare], [onSite]];
-    case 'progress': return [[profile, finishes, compare, clanButton], [onSite]];
+    case 'progress': return [[profile, stats, finishes, compare, clanButton], [onSite]];
+    case 'stats': return [[profile, progress, finishes, compare, clanButton], [onSite]];
     case 'compare': return [[contextButton('profile', player.username, '👤'),
       contextButton('other-profile', other.username, '👤')], [onSite]];
     case 'finishes': {
@@ -118,13 +156,23 @@ function layout(model, state, previous) {
         [pages[0], contextButton('mode', modeActions[nextMode(state)], '📊'), pages[1]],
         [link(isPlayers ? `/leaderboard?tab=${state.mode}` : `/clans?mode=${state.mode}`, 'На сайте')]];
     }
+    case 'records': {
+      const team = state.mode === 'team';
+      const replays = items.map(item => item.replay_path && link(item.replay_path, `Реплей #${item.rank}`, '🎬'));
+      return [[contextButton('map', 'Карта', '🗺️'), pages[0], contextButton('mode', team ? 'Личный зачёт' : 'Командный зачёт', '🏆'), pages[1]],
+        replays, [link(`/leaderboard?map_id=${state.id}${team ? '&mode=team' : ''}`, 'На сайте')]];
+    }
     case 'map':
     case 'daily': {
       const id = map.id ?? state.id;
       return [[state.view === 'map' ? contextButton('daily', 'Карта дня', '☀️', true) : contextButton('map', 'Карточка карты', '🗺️', true),
-        state.playerId && finishes, personal('Мой результат'), link(`/leaderboard?map_id=${encodeURIComponent(id)}`, 'Рекорды', '🏆')],
+        state.playerId && finishes, personal('Мой результат'), contextButton('records', 'Рекорды', '🏆')],
       [mapLink(id)]];
     }
+    case 'clan-stats':
+    case 'clan-history':
+    case 'clan-activity':
+      return [[contextButton('clan', 'Клан', '🛡️'), ...analytics], pages, [clanLink(state.id)]];
     case 'clan':
     case 'members': {
       const isClan = state.view === 'clan';
@@ -132,7 +180,7 @@ function layout(model, state, previous) {
         contextButton('clans', 'Топ кланов', '🏆'),
         state.playerId ? toProfile(state.playerId) : toProfile(ownerId(model), 'Профиль владельца'),
         personal('Мой вклад')],
-      isClan ? [] : [pages[0], contextButton('sort', `Сортировать ${sortNames[nextSort(state)].toLowerCase()}`, '↕️'), pages[1]],
+      isClan ? analytics : [pages[0], contextButton('sort', `Сортировать ${sortNames[nextSort(state)].toLowerCase()}`, '↕️'), pages[1]],
       [clanLink(clan.id ?? state.id)]];
     }
     case 'servers': return [[mine], pages, [link('/game-servers', 'На сайте')]];
@@ -152,7 +200,7 @@ export function navigation(model, state, previous, prefix) {
   const actions = new Set(items.flat().filter(item => item?.id).map(item => item.id));
   const menu = shortcuts(model, state);
   if (menu.length) {
-    const placeholder = ['profile', 'finishes'].includes(state.view) ? 'Открыть карту'
+    const placeholder = ['profile', 'finishes', 'clan-activity'].includes(state.view) ? 'Открыть карту'
       : state.view === 'clans' ? 'Открыть клан' : state.view === 'servers' ? 'Открыть сервер' : 'Открыть профиль игрока';
     groups.splice(1, 0, [selectionRow(menu, prefix, placeholder)]);
     actions.add('select');
@@ -161,6 +209,18 @@ export function navigation(model, state, previous, prefix) {
 }
 
 export function shortcuts(model, state) {
+  if (['stats', 'records', 'clan-stats', 'clan-history'].includes(state.view)) {
+    const people = state.view === 'stats' ? model.partners : state.view === 'records'
+      ? model.items?.flatMap(row => row.players ?? []) : state.view === 'clan-stats' ? model.stats?.top_members : model.items;
+    const unique = new Map();
+    for (const person of people ?? []) {
+      const id = person.playerId ?? person.player_id ?? (state.view === 'clan-history' ? undefined : person.id);
+      if (Number.isInteger(id) && id > 0) unique.set(id, { label: person.username ?? person.title ?? `#${id}`, state: { view: 'profile', id } });
+    }
+    return [...unique.values()].slice(0, 25);
+  }
+  if (state.view === 'clan-activity') return (model.items ?? []).flatMap(item =>
+    item.mapId ? [{ label: item.title, state: { view: 'map', id: item.mapId } }] : []);
   if (state.view === 'profile') {
     const { player } = model;
     const latest = (player?.recent_activity ?? player?.recent_finishes)?.[0];

@@ -8,6 +8,45 @@ const candidate = (kind, item) => ({ id: item.id, name: kind === 'player' ? item
 const getPage = (page, max) => Number.isInteger(page) ? Math.min(max, Math.max(1, page)) : 1;
 const number = (value) => Number.isFinite(value) ? value : undefined;
 const scoreKey = (mode) => ({ weekly: 'weekly_points', epoints: 'epoints' })[mode] ?? 'points';
+const replayPath = path => typeof path === 'string' && /^\/(?!\/)[^\\\u0000-\u0020]+$/u.test(path) ? path : undefined;
+const publicPlayer = player => ({
+  id: validId(player.id) ? player.id : undefined,
+  username: player.username,
+});
+
+function playerStats(player) {
+  const dailyGains = new Map();
+  for (const { finished_at, points_gained } of player.point_history ?? []) {
+    if (typeof finished_at !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(finished_at) || !Number.isFinite(points_gained)) continue;
+    const date = finished_at.slice(0, 10);
+    dailyGains.set(date, (dailyGains.get(date) ?? 0) + points_gained);
+  }
+  let total = 0;
+  const history = [...dailyGains.keys()].sort().map(date => {
+    total += dailyGains.get(date);
+    return { date, points: total };
+  });
+  const period = history.length > 1 ? `${history[0].date} — ${history.at(-1).date}` : history[0]?.date;
+  const partners = (player.best_teammates ?? []).map(item => ({ ...publicPlayer(item), finishes: item.count }));
+  return { player, history, period, delta: history.length ? total : undefined, partners };
+}
+
+function finishEvent(row) {
+  const players = (row.team ?? (row.player ? [row.player] : [])).map(publicPlayer);
+  const username = row.username ?? (players.map(player => player.username).filter(Boolean).join(', ') || 'Игрок');
+  const mapId = row.map?.id ?? row.map_id;
+  return {
+    title: `${username} · ${row.map?.name ?? row.map_name ?? 'Карта'}`,
+    description: row.map?.difficulty ?? row.difficulty,
+    date: row.finished_at,
+    mapId,
+    playerId: row.player?.id ?? row.player_id,
+    players,
+    time_ms: row.time_ms,
+    points: row.points_gained ?? row.points,
+    replay_path: replayPath(row.replay_path),
+  };
+}
 
 function mapResult(data, playerId, mode) {
   const items = data?.items ?? [];
@@ -20,8 +59,7 @@ function mapResult(data, playerId, mode) {
   return {
     status: 'found', rank: number(row.rank), timeMs, leaderTimeMs,
     deltaMs: timeMs >= leaderTimeMs ? timeMs - leaderTimeMs : undefined,
-    replayPath: typeof row.replay_path === 'string' && /^\/(?!\/)[^\\\u0000-\u0020]+$/u.test(row.replay_path)
-      ? row.replay_path : undefined,
+    replayPath: replayPath(row.replay_path),
     strictSolo: typeof row.strict_solo === 'boolean' ? row.strict_solo : undefined,
     username: mode === 'solo' ? row.username : row.team?.find((member) => member.id === playerId)?.username,
   };
@@ -196,15 +234,94 @@ export function createService(get) {
     };
   }
 
+  async function home(model) {
+    const unavailable = [];
+    const read = async (section, request) => {
+      try {
+        return await request();
+      } catch {
+        unavailable.push(section);
+        return undefined;
+      }
+    };
+    const [main, serverList, popular, player] = await Promise.all([
+      read('home', () => get('/home')),
+      read('servers', () => get('/servers')),
+      read('popularMaps', () => get('/maps/popular')),
+      validId(model.id) ? read('player', () => playerCard(model.id)) : undefined,
+    ]);
+    const maps = popular?.length ? await read('catalog', catalog) : undefined;
+    const mapsById = new Map((maps ?? []).map(item => [item.id, item]));
+    const popularMaps = (popular ?? []).map(({ map_id, players }) => ({
+      ...(mapsById.get(map_id) ?? { id: map_id, name: `Карта #${map_id}` }), players,
+    }));
+    const serverRows = serverList?.servers.map(serverRow).filter(Boolean);
+    return {
+      ...model, player, popularMaps, unavailable, daily: main?.map_of_day,
+      latestMaps: main?.new_maps ?? [],
+      news: (main?.news ?? []).map(entry => ({ ...entry, date: entry.date ?? entry.published_at })),
+      activity: (main?.feed ?? []).map(finishEvent),
+      total: serverRows?.length,
+      online: serverRows?.reduce((total, row) => total + row.online, 0),
+      spectators: serverRows?.reduce((total, row) => total + row.spectators, 0),
+    };
+  }
+
   async function load(state) {
     const { view, id, otherId } = state;
-    if (['profile', 'progress', 'compare', 'finishes', 'map', 'clan', 'members'].includes(view) && !validId(id)) {
+    if (['profile', 'progress', 'compare', 'finishes', 'map', 'clan', 'members', 'stats', 'records',
+      'clan-stats', 'clan-history', 'clan-activity'].includes(view) && !validId(id)) {
       throw apiError(400);
     }
-    const maxPage = { points: 200, clans: 200, finishes: 2501, clan: 1429, members: 1429 }[view] ?? Number.MAX_SAFE_INTEGER;
+    const maxPage = {
+      points: 200, clans: 200, finishes: 2501, clan: 1429, members: 1429, records: 200, 'clan-history': 1667,
+    }[view] ?? Number.MAX_SAFE_INTEGER;
     const page = getPage(state.page, maxPage);
     const model = { ...state, page, hasNext: false };
     switch (view) {
+      case 'home':
+        return home(model);
+      case 'stats':
+        return { ...model, ...playerStats(await player(id)) };
+      case 'records': {
+        const mode = state.mode === 'team' ? 'team' : 'solo';
+        const [maps, result] = await Promise.all([
+          catalog(), get(`/maps/${id}/top`, { mode, page, page_size: 4, hide_banned: 1 }),
+        ]);
+        const map = maps.find(item => item.id === id);
+        if (!map) throw apiError(404);
+        const items = result.items.map(row => ({
+          ...row,
+          players: (mode === 'team' ? row.team ?? [] : [row]).map(publicPlayer),
+          replay_path: replayPath(row.replay_path),
+        }));
+        return { ...model, map, mode, items, hasNext: page < maxPage && Boolean(result.has_next) };
+      }
+      case 'clan-stats': {
+        const [details, stats] = await Promise.all([clan(id), get(`/clans/${id}/stats`)]);
+        return { ...model, clan: details, stats };
+      }
+      case 'clan-history': {
+        const size = 6;
+        const [details, history] = await Promise.all([
+          clan(id), get(`/clans/${id}/history`, { limit: size + 1, offset: (page - 1) * size }),
+        ]);
+        const items = history.items.slice(0, size).map(row => ({
+          title: row.username ?? 'Игрок',
+          description: ({ joined: 'Вступление', left: 'Выход' })[row.event_type] ?? 'Изменение состава',
+          date: row.occurred_at,
+          playerId: row.player_id,
+        }));
+        return { ...model, clan: details, items, hasNext: page < maxPage && history.items.length > size };
+      }
+      case 'clan-activity': {
+        const size = 6;
+        const [details, activity] = await Promise.all([clan(id), get(`/clans/${id}/activity`)]);
+        const currentPage = getPage(page, Math.ceil(activity.items.length / size) || 1);
+        const offset = (currentPage - 1) * size;
+        const items = activity.items.slice(offset, offset + size).map(finishEvent);
+        return { ...model, clan: details, page: currentPage, items, hasNext: offset + size < activity.items.length };
+      }
       case 'profile':
         return { ...model, player: await profile(id) };
       case 'progress':

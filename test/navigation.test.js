@@ -7,10 +7,11 @@ const renders = {
   player: { id: 1, username: 'Player', clan: { id: 3 }, recent_activity: [{ map_id: 8 }], top_achievement: { map_id: 9 } },
   other: { id: 2, username: 'Other' },
   clan: { id: 3 }, map: { id: 4 }, page: 2, hasNext: true,
+  partners: [{ id: 7, username: 'Seven' }], stats: { top_members: [{ id: 8, username: 'Eight' }] },
   items: Array.from({ length: 4 }, (_, index) => ({
     id: index + 10, username: `Player ${index}`, name: `Map ${index}`, map_id: index + 20,
     replay_path: `/replays/${index}`, serverId: `server ${index}`, map: `Map ${index}`,
-    address: '192.0.2.1:8303',
+    address: '192.0.2.1:8303', players: [{ id: 9 + index, username: 'Name' }], mapId: 5, playerId: 4,
   })),
 };
 const navigate = (view, previous = { view: 'help' }, model = renders) =>
@@ -18,7 +19,8 @@ const navigate = (view, previous = { view: 'help' }, model = renders) =>
 const rows = container => container.components.flatMap(component => component.components ?? []);
 
 test('all card layouts retain their actions, selectors and footer within Discord limits', () => {
-  for (const view of ['help', 'profile', 'progress', 'compare', 'finishes', 'points', 'clans', 'map', 'daily', 'clan', 'members', 'servers']) {
+  for (const view of ['help', 'home', 'profile', 'progress', 'stats', 'compare', 'finishes', 'points', 'clans',
+    'map', 'daily', 'records', 'clan', 'members', 'clan-stats', 'clan-history', 'clan-activity', 'servers']) {
     const { actions, groups } = navigate(view);
     const { components: [container] } = cardPayload({
       description: 'Карточка', heading: 'Заголовок', image: Buffer.from('mock PNG'), groups,
@@ -43,7 +45,7 @@ test('help groups its search, discovery and settings shortcuts', () => {
   const { groups } = navigate('help', false);
   assert.deepEqual(groups.map(group => group[0].toJSON().components.map(control =>
     control.custom_id?.split(':').at(-1) ?? control.label)), [
-    ['mine', 'find-player', 'find-clan'],
+    ['home', 'mine', 'find-player', 'find-clan'],
     ['daily', 'find-map', 'points', 'servers'],
     ['settings', 'На сайте'],
   ]);

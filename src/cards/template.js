@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import * as art from './profile-art.js';
 import { guide, guideCss } from './guide.js';
 import { presentationCss } from './presentation.js';
+import { dashboard } from './dashboard.js';
+import { dashboardCss } from './dashboard-style.js';
 
 const read = (file) => readFileSync(new URL(`../../docs/mockups/${file}`, import.meta.url), 'utf8');
 const icons = JSON.parse(read('assets/icons.json'));
@@ -345,6 +347,9 @@ export async function cardHtml(model, image) {
     case 'members': view = members(clan, items, model); break;
     case 'servers': view = servers(model, items); break;
     case 'help': view = screen('helpPage', guide(model, esc, icon), undefined, 'guide'); break;
+    case 'home': case 'stats': case 'records': case 'clan-stats': case 'clan-history': case 'clan-activity':
+      view = await dashboard(model, { array, badge, banner, clanBanner, date, esc, icon, load, num, photo, rank, thumb, time });
+      break;
     default: throw new RangeError('Неизвестный вид карточки');
   }
   const [background, second] = await Promise.all([load(view.background), load(view.second)]);
@@ -353,7 +358,7 @@ export async function cardHtml(model, image) {
   return `<!doctype html><html lang="ru"><head><meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
-  <title>Eternal Gores</title><style>${encodedFonts}${pageCss}${styles}${cardCss}${presentationCss}${model.view === 'help' ? guideCss : ''}</style></head>
+  <title>Eternal Gores</title><style>${encodedFonts}${pageCss}${styles}${cardCss}${presentationCss}${model.view === 'help' ? guideCss : ''}${view.css.startsWith('dashPage ') ? dashboardCss : ''}</style></head>
   <body><main><div id="preview"><div id="card" class="${view.css}">
   <canvas id="optics" aria-hidden="true"></canvas>${art.defs}${view.body}</div></div></main>
   <script>const assets = ${JSON.stringify(assets)}; const key = ${JSON.stringify(key)}; const mode = ${JSON.stringify(view.mode)};

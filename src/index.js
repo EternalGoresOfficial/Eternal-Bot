@@ -6,6 +6,8 @@ import { createService } from './service.js';
 import { createRenderer } from './render.js';
 import { openPreferences } from './preferences.js';
 import { createHandler, registerCommands } from './discord/index.js';
+import { createSender } from './discord/subscriptions.js';
+import { openSubscriptions } from './subscriptions/index.js';
 
 async function main() {
   try {
@@ -41,10 +43,24 @@ async function main() {
     allowedMentions: { parse: [] },
   });
   const renderer = createRenderer();
+  const get = createApi();
+  let subscriptions;
+  try {
+    subscriptions = openSubscriptions({
+      get, send: createSender(client),
+      onError: () => console.error('Could not complete the notifications cycle. Will retry.'),
+    });
+  } catch {
+    preferences.close();
+    console.error('Could not open the subscriptions database.');
+    process.exitCode = 1;
+    return;
+  }
   const handleInteraction = createHandler({
-    service: createService(createApi()),
+    service: createService(get),
     render: renderer.render,
     preferences,
+    subscriptions,
   });
   const interactions = new Set();
   let stopping = false;
@@ -55,15 +71,19 @@ async function main() {
     }
     stopping = true;
     process.exitCode = exitCode;
-    const [discord] = await Promise.allSettled([
-      Promise.resolve().then(() => client.destroy()),
-      ...interactions,
-    ]);
+    await Promise.allSettled([...interactions]);
+    try {
+      await subscriptions.close();
+    } catch {
+      console.error('Could not close the subscriptions database.');
+      process.exitCode = 1;
+    }
     const resources = await Promise.allSettled([
+      Promise.resolve().then(() => client.destroy()),
       Promise.resolve().then(() => renderer.close()),
       Promise.resolve().then(() => preferences.close()),
     ]);
-    if ([discord, ...resources].some((result) => result.status === 'rejected')) {
+    if (resources.some((result) => result.status === 'rejected')) {
       console.error('Could not close all bot resources.');
       process.exitCode = 1;
     }
@@ -75,6 +95,8 @@ async function main() {
   client.once(Events.ClientReady, async (readyClient) => {
     try {
       await registerCommands(readyClient, config.guildId);
+      if (stopping) return;
+      subscriptions.start();
       console.log('Eternal Gores bot is ready.');
     } catch {
       console.error('Could not register commands with Discord.');

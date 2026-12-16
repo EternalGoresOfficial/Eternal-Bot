@@ -3,6 +3,13 @@ import { cardPayload } from './container.js';
 
 const viewLabels = new Map([
   ['help', 'справку'],
+  ['home', 'вашу сводку'],
+  ['home-list', 'подборку'],
+  ['stats', 'динамику игрока'],
+  ['records', 'рекорды карты'],
+  ['clan-stats', 'статистику клана'],
+  ['clan-activity', 'финиши клана'],
+  ['clan-history', 'историю клана'],
   ['profile', 'профиль'],
   ['progress', 'прогресс'],
   ['finishes', 'финиши'],

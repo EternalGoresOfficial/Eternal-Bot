@@ -5,7 +5,8 @@ import { cardHtml } from '../src/cards/template.js';
 test('карточка справки показывает команды, алиас и пример без запроса изображений', async () => {
   const usages = [
     '/help', '/set', '/profile', '/player', '/progress', '/finishes', '/compare', '/clan info',
-    '/clan members', '/top players', '/top clans', '/map', '/daily', '/servers',
+    '/clan members', '/top players', '/top clans', '/map', '/daily', '/servers', '/home', '/stats', '/records',
+    '/clan stats', '/clan history', '/clan activity', '/subscribe', '/subscriptions', '/unsubscribe',
   ];
   const html = await cardHtml({
     view: 'help',
@@ -22,4 +23,5 @@ test('карточка справки показывает команды, ал�
   assert.match(html, /<code>\/profile player:RoflikBEST<\/code>/);
   assert.match(html, /<code>\/set nickname:RoflikBEST<\/code>.*<code>\/profile<\/code>/);
   assert.match(html, /<code>\/compare opponent:ник<\/code>/);
+  assert.match(html, /Требуется право «Управление сервером»/);
 });

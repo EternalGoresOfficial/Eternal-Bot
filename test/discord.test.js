@@ -61,6 +61,93 @@ const click = (event, id, owner = 'author') => {
   return interaction('button', { customId, owner });
 };
 
+await test('home is private and refreshes the caller’s choice, list pages keep their map IDs', async () => {
+  const preferences = new Map([['author', 2], ['reader', 9]]);
+  const homeIds = [];
+  const { handle } = setup({ load: async state => {
+    if (state.view === 'map') return { ...state, map: { id: state.id, name: 'Destination ' + state.id } };
+    homeIds.push(state.id);
+    return { ...state, player: state.id && player(state.id), latestMaps: Array.from({ length: 7 },
+      (_, i) => ({ name: 'Map ' + i, id: i + 30 })) };
+  } }, { preferences });
+  const menu = command('help');
+  await handle(menu);
+  const guest = click(menu, 'home', 'reader');
+  await handle(guest);
+  assert.equal(guest.calls[0][1].flags, MessageFlags.Ephemeral);
+  assert.equal(homeIds.at(-1), 9);
+  const home = command('home');
+  await handle(home);
+  assert.equal(home.calls[0][1].flags, MessageFlags.Ephemeral);
+  assert.equal(homeIds.at(-1), 2);
+  preferences.set('author', 3);
+  const refreshed = click(home, 'refresh');
+  await handle(refreshed);
+  assert.equal(homeIds.at(-1), 3);
+  const maps = click(refreshed, 'latestMaps');
+  await handle(maps);
+  const next = click(maps, 'next');
+  await handle(next);
+  const selected = interaction('select', { customId: component(next, 'select'), values: ['0'] });
+  await handle(selected);
+  assert.match(contents(selected), /Destination 35/);
+  const back = click(selected, 'back');
+  await handle(back);
+  assert.match(contents(back), /Страница 2 из 2/);
+  const unbound = interaction('command', { commandName: 'home', owner: 'guest' });
+  await handle(unbound);
+  assert.ok(component(unbound, 'settings'));
+  assert.equal(homeIds.at(-1), undefined);
+});
+
+await test('records switch mode, reset page, open the player and return to the same table', async () => {
+  const states = [];
+  const { handle } = setup({ load: async state => {
+    states.push(state);
+    return { ...state, player: player(state.id), map: { id: state.id, name: 'Ridge' }, hasNext: true,
+      items: [{ rank: 1, players: [{ id: 8, username: 'Alice' }], time_ms: 82010, replay_path: '/replay/1/1' }] };
+  } });
+  const first = command('records', { name: 'Ridge', mode: 'team' });
+  await handle(first);
+  assert.match(contents(first), /Командный зачёт/);
+  const next = click(first, 'next');
+  await handle(next);
+  const solo = click(next, 'mode');
+  await handle(solo);
+  assert.equal(states.at(-1).page, 1);
+  assert.equal(states.at(-1).mode, 'solo');
+  const chosen = interaction('select', { customId: component(solo, 'select'), values: ['0'] });
+  await handle(chosen);
+  assert.equal(states.at(-1).id, 8);
+  const back = click(chosen, 'back');
+  await handle(back);
+  assert.match(contents(back), /Личный зачёт/);
+  const map = click(back, 'map');
+  await handle(map);
+  assert.ok(component(map, 'records'));
+});
+
+await test('player and clan analytics work with saved defaults, partner selection and history controls', async () => {
+  const { handle, states } = setup({ playerClanId: async () => 55 }, { preferences: new Map([['author', 8]]) });
+  const stats = command('stats');
+  await handle(stats);
+  assert.deepEqual(states.at(-1), { view: 'stats', page: 1, id: 8 });
+  const clan = command('clan', { subcommand: 'info' });
+  await handle(clan);
+  for (const sub of ['history', 'activity']) {
+    const screen = command('clan', { subcommand: sub });
+    await handle(screen);
+    assert.equal(states.at(-1).id, 55);
+    assert.equal(states.at(-1).view, 'clan-' + sub);
+  }
+  const history = click(clan, 'clan-history');
+  await handle(history);
+  const activity = click(history, 'clan-activity');
+  await handle(activity);
+  assert.equal(states.at(-1).view, 'clan-activity');
+  assert.equal(states.at(-1).id, 55);
+});
+
 await test('saved defaults cover progress, finishes, comparison and clan commands', async () => {
   const preferences = new Map([['author', 8]]);
   const { handle, states } = setup({ playerClanId: async id => id === 8 ? 12 : undefined }, { preferences });
@@ -350,7 +437,7 @@ await test('upserts only the bot commands in the selected scope', async () => {
     edit: async (id, data, guild) => { updated.push([id, data.name, guild]); },
   };
   await registerCommands({ application: { commands: manager } }, 'server');
-  assert.deepEqual(created.map(([name]) => name), ['set', 'profile', 'player', 'progress', 'finishes', 'compare', 'clan', 'top', 'map', 'daily', 'servers']);
+  assert.deepEqual(created.map(([name]) => name), commands.map(item => item.name).filter(name => name !== 'help'));
   assert.ok(created.every(([, guild]) => guild === 'server'));
   assert.deepEqual(updated, [['help-id', 'help', 'server']]);
 });

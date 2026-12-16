@@ -87,3 +87,28 @@ test('cancels a timed-out request and keeps internal errors out of the public re
   await assert.rejects(request, { status: 503, message: 'Eternal Gores временно недоступен.' });
   assert.deepEqual(await get('/players/11'), { id: 11 });
 });
+
+test('preserves adjacent 64-bit feed IDs while keeping ordinary entity IDs numeric', async () => {
+  let requests = 0;
+  const get = createApi({
+    fetchImpl: async (url) => {
+      requests++;
+      if (url.includes('after_id=')) {
+        assert.match(url, /after_id=9223372036854775806$/);
+        return new Response('[{"id":9223372036854775807,"map":{"id":11}}]');
+      }
+      return new Response('{"feed":[{"id":9223372036854775806}]}', {
+        headers: { 'cache-control': 'public, max-age=30' },
+      });
+    },
+  });
+  const home = await get('/home');
+  assert.deepEqual(home.feed, [{ id: '9223372036854775806' }]);
+  await get('/home');
+  assert.equal(requests, 1);
+  await get('/home', {}, { revalidate: true });
+  assert.equal(requests, 2);
+  assert.deepEqual(await get('/home/feed', { after_id: home.feed[0].id }), [
+    { id: '9223372036854775807', map: { id: 11 } },
+  ]);
+});

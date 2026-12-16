@@ -1,4 +1,4 @@
-import { action, buttonRows, limit, link, safe } from './components.js';
+import { action, buttonRows, limit, link, safe, selectionRow } from './components.js';
 
 const format = new Intl.NumberFormat('ru-RU');
 const number = value => Number.isFinite(value) ? format.format(value) : '—';
@@ -80,4 +80,38 @@ export function serverPanel({ server, items, mapId }, state, prefix) {
     page < count && action('next', 'Далее'),
   ];
   return { ...panel(prefix, lines, buttons, link('/game-servers', 'На сайте')), page, mapId };
+}
+
+const sections = { latestMaps: 'Новые карты', popularMaps: 'Популярные за неделю', news: 'Новости', activity: 'Последние финиши' };
+
+export function homeListPanel(home, { section, page: requested }, prefix) {
+  const items = home[section] ?? [];
+  const count = Math.max(1, Math.ceil(items.length / 5));
+  const page = Math.min(requested, count);
+  const start = (page - 1) * 5;
+  const lines = [`### ${sections[section]}`];
+  const menu = [];
+  const buttons = [];
+  const source = section === 'popularMaps' ? section : 'home';
+  if (!items.length) lines.push(home.unavailable?.includes(source) ? 'Раздел временно недоступен.' : 'Пока нет записей.');
+  items.slice(start, start + 5).forEach((item, index) => {
+    const title = limit(item.title ?? item.name, 88);
+    const detail = [
+      item.difficulty, item.players != null && `Игроков за неделю — ${number(item.players)}`,
+      item.date?.slice(0, 10) ?? item.released_at?.slice(0, 10), item.description,
+    ].filter(Boolean).join(' · ');
+    lines.push(`**${start + index + 1}. ${safe(title)}**${detail ? '\n' + safe(limit(detail, 180)) : ''}`);
+    const mapId = section === 'latestMaps' || section === 'popularMaps' ? item.id : item.mapId;
+    if (mapId) menu.push({ label: title, state: { view: 'map', id: mapId } });
+    if (section === 'news' && item.url) buttons.push(link(item.url, `Новость ${start + index + 1}`));
+  });
+  if (count > 1) lines.push(`-# Страница ${page} из ${count}`);
+  if (page > 1) buttons.push(action('previous', 'Предыдущие'));
+  if (page < count) buttons.push(action('next', 'Далее'));
+  const result = panel(prefix, lines, buttons, link('/', 'На сайте'));
+  if (menu.length) {
+    result.actions.add('select');
+    result.groups.unshift([selectionRow(menu, prefix, 'Открыть карту')]);
+  }
+  return { ...result, menu, page };
 }

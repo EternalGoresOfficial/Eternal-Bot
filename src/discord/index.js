@@ -5,7 +5,8 @@ import { action, buttonRows, limit, safe, selectionRow } from './components.js';
 import { fallback, heading, navigation, nextMode, nextSort, ownerId } from './views.js';
 import { cardPayload } from './container.js';
 import { withLoading } from './loading.js';
-import { personalPanel, serverPanel } from './details.js';
+import { homeListPanel, personalPanel, serverPanel } from './details.js';
+import { handleSubscription, isSubscriptionCommand } from './subscriptions.js';
 
 export { registerCommands } from './commands.js';
 
@@ -26,7 +27,7 @@ const searches = new Map([
 
 function initial(interaction, preferences) {
   const { commandName, options } = interaction;
-  if (['player', 'profile', 'progress', 'finishes', 'compare'].includes(commandName)) {
+  if (['player', 'profile', 'progress', 'stats', 'finishes', 'compare'].includes(commandName)) {
     const state = { view: commandName === 'player' ? 'profile' : commandName };
     const query = options.getString('player');
     const pending = [];
@@ -38,7 +39,8 @@ function initial(interaction, preferences) {
     return { state, pending };
   }
   if (commandName === 'clan') {
-    const view = options.getSubcommand() === 'members' ? 'members' : 'clan';
+    const sub = options.getSubcommand();
+    const view = sub === 'members' ? 'members' : sub === 'info' ? 'clan' : `clan-${sub}`;
     const state = { view, sort: 'points' };
     const query = options.getString('clan');
     if (query != null) return { state, pending: [{ kind: 'clan', query, field: 'id' }] };
@@ -49,8 +51,10 @@ function initial(interaction, preferences) {
     const view = options.getSubcommand() === 'players' ? 'points' : 'clans';
     return { state: { view, mode: options.getString('mode') ?? (view === 'points' ? 'points' : 'total') } };
   }
-  if (commandName === 'map') {
-    return { state: { view: 'map' }, pending: [{ kind: 'map', query: options.getString('name', true), field: 'id' }] };
+  if (commandName === 'map' || commandName === 'records') {
+    const state = { view: commandName };
+    if (commandName === 'records') state.mode = options.getString('mode') ?? 'solo';
+    return { state, pending: [{ kind: 'map', query: options.getString('name', true), field: 'id' }] };
   }
   if (commandName === 'servers') {
     return { state: { view: 'servers', region: options.getString('region') ?? undefined, filter: options.getString('filter')?.trim() || undefined } };
@@ -79,6 +83,11 @@ function navigate(session, id, value, savedId) {
   const move = next => ({ state: next, history: back });
   if (id === 'refresh') return { state, history };
   if (id === 'help') return move({ view: 'help' });
+  if (id === 'home') return move({ view: 'home' });
+  if (['latestMaps', 'popularMaps', 'news', 'activity'].includes(id)) return move({ view: 'home-list', section: id });
+  if (id === 'records') return move({ view: 'records', id: session.mapId, mode: 'solo', playerId: state.playerId });
+  if (id === 'stats') return move({ view: 'stats', id: state.id });
+  if (id.startsWith('clan-')) return move({ view: id, id: state.id, playerId: state.playerId });
   if (searches.has(id)) {
     const [kind, view] = searches.get(id);
     return { ...move({ view }), pending: [{ kind, query: value, field: 'id' }] };
@@ -127,7 +136,7 @@ function queryModal(customId, id) {
     .addComponents(new ActionRowBuilder().addComponents(input));
 }
 
-export function createHandler({ service, render, preferences = new Map(), now = Date.now, ttl = sessionsTtl }) {
+export function createHandler({ service, render, preferences = new Map(), subscriptions, now = Date.now, ttl = sessionsTtl }) {
   const sessions = new Map();
   const privateRequests = new Set();
   // Unlike player data, the guide only changes with a new release.
@@ -270,23 +279,27 @@ export function createHandler({ service, render, preferences = new Map(), now = 
       error.status = 400;
       throw error;
     }
-    if (state.view === 'personal' || state.view === 'server') {
+    if (['personal', 'server', 'home-list'].includes(state.view)) {
       let panel;
       if (state.view === 'personal') {
         const savedId = preferences.get(session.owner);
         if (!savedId) return edit(cardPayload({ description: bindHint }));
         const result = await service.personal({ ...state.source, mapId: state.mapId }, savedId);
         panel = personalPanel(result, state, savedId, prefix);
+      } else if (state.view === 'home-list') {
+        panel = homeListPanel(await service.load({ view: 'home' }), state, prefix);
       } else {
         panel = serverPanel(await service.load(state), state, prefix);
       }
       await edit(cardPayload(panel));
       prune();
       sessions.set(key, { ...session, state: { ...state, page: panel.page ?? 1 }, actions: panel.actions,
-        mapId: panel.mapId, clanId: panel.clanId, expires: now() + ttl });
+        mapId: panel.mapId, clanId: panel.clanId, menu: panel.menu, expires: now() + ttl });
       return;
     }
-    const model = state.view === 'help' ? guide : await service.load(state);
+    // Keep saved IDs out of the navigation history and resolve them again on refresh.
+    const model = state.view === 'help' ? guide : await service.load(state.view === 'home'
+      ? { ...state, id: preferences.get(session.owner) } : state);
     state = { ...state, page: model.page ?? state.page };
     const { groups, actions, menu } = navigation(model, state, history.at(-1) ?? false, prefix);
     session.actions = actions;
@@ -327,7 +340,7 @@ export function createHandler({ service, render, preferences = new Map(), now = 
 
   return async function handle(interaction) {
     if (interaction.isAutocomplete()) {
-      if (interaction.commandName !== 'map') return;
+      if (!['map', 'records'].includes(interaction.commandName)) return;
       let choices = [];
       let timeout;
       try {
@@ -341,6 +354,7 @@ export function createHandler({ service, render, preferences = new Map(), now = 
       return interaction.respond(choices.slice(0, 25).map(({ name, value }) => ({ name: limit(name, 100), value })));
     }
     if (interaction.isChatInputCommand()) {
+      if (isSubscriptionCommand(interaction.commandName)) return handleSubscription(interaction, subscriptions);
       if (interaction.commandName === 'set') return setProfile(interaction, interaction.options.getString('nickname'));
       if (!supported.has(interaction.commandName)) return;
       let request;
@@ -350,7 +364,7 @@ export function createHandler({ service, render, preferences = new Map(), now = 
         return notice(interaction, explanation(error));
       }
       if (!request) return setProfile(interaction);
-      return newReply(interaction, request);
+      return newReply(interaction, request, request.state.view === 'home');
     }
     const modal = interaction.isModalSubmit();
     const select = interaction.isStringSelectMenu();
@@ -404,7 +418,7 @@ export function createHandler({ service, render, preferences = new Map(), now = 
     const value = modal ? interaction.fields.getTextInputValue(searches.has(id) ? 'query' : 'opponent') : select ? interaction.values[0] : undefined;
     const request = navigate(session, id, value, savedId);
     if (!request) return notice(interaction, 'Выберите один из показанных вариантов.');
-    if (viewer || (privateActions.has(id) && !session.privateReply)) {
+    if (viewer || ((privateActions.has(id) || id === 'home') && !session.privateReply)) {
       const user = interaction.user.id;
       if (privateRequests.has(user)) return notice(interaction, 'Ваша карточка уже загружается.');
       privateRequests.add(user);

@@ -1,7 +1,8 @@
 const sections = [
-  { title: 'Игроки', symbol: 'UserRound', commands: ['/profile', '/set', '/progress', '/compare', '/finishes'] },
-  { title: 'Кланы и рейтинги', symbol: 'Trophy', commands: ['/clan info', '/clan members', '/top players', '/top clans'] },
-  { title: 'Карты и серверы', symbol: 'Compass', commands: ['/map', '/daily', '/servers'] },
+  { title: 'Игроки', symbol: 'UserRound', commands: ['/set', '/profile', '/progress', '/stats', '/finishes', '/compare'] },
+  { title: 'Кланы', symbol: 'Shield', commands: ['/clan info', '/clan members', '/clan stats', '/clan history', '/clan activity', '/top clans'] },
+  { title: 'Игровой мир', symbol: 'Compass', commands: ['/home', '/map', '/daily', '/records', '/servers', '/top players'] },
+  { title: 'Подписки', symbol: 'Radio', commands: ['/subscribe', '/subscriptions', '/unsubscribe'] },
 ];
 
 export function guide(model, esc, icon) {
@@ -12,7 +13,8 @@ export function guide(model, esc, icon) {
     <h2>${icon(symbol)}${title}</h2><dl>${usages.filter((usage) => commands.has(usage)).map((usage) => {
     const alias = usage === '/profile' && commands.has('/player') ? '<small>/player</small>' : '';
     return `<div><dt><code>${usage}</code>${alias}</dt><dd>${esc(commands.get(usage))}</dd></div>`;
-  }).join('')}</dl></section>`).join('');
+  }).join('')}</dl>${usages.includes('/subscribe') && commands.has('/subscribe')
+    ? '<p class="helpPermission">Требуется право «Управление сервером»</p>' : ''}</section>`).join('');
   return `<header class="pane helpHeader">
     <span class="helpEmblem" aria-hidden="true">${icon('BookOpen')}</span>
     <div><div class="brand">ETERNAL-GORES</div><h1>Команды</h1></div>
@@ -32,7 +34,7 @@ export function guide(model, esc, icon) {
 }
 
 export const guideCss = `
-#card.helpPage{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:9.2cqw 1fr 9.3cqw;background:#171d2d}
+#card.helpPage{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:8cqw 1fr 8.6cqw;background:#171d2d}
 #card .helpHeader,#card .helpFooter{grid-column:1/-1}
 #card .helpHeader{
   gap:1.55cqw;padding:0 2cqw;
@@ -48,18 +50,19 @@ export const guideCss = `
 .helpHeader .brand{font-size:1.15cqw;letter-spacing:.28cqw;color:#e3eafe}
 .helpShortcut{margin-left:auto;display:flex;align-items:center;gap:.8cqw;color:#e3e7f2;font-size:1.5cqw}
 #card .helpGroup{display:flex;flex-direction:column;align-items:stretch;padding:1.25cqw 1.35cqw;background:#151d3430}
+.helpGroup:nth-of-type(4){--help-accent:#c9f3ea}
 .helpGroup:nth-of-type(3){--help-accent:#dcd0ff}
 .helpGroup:nth-of-type(2){--help-accent:#ffe0b6}
 .helpGroup h2{display:flex;align-items:center;gap:.7cqw;margin:0;color:var(--help-accent,#cfe4ff);font-size:1.73cqw;line-height:1.3}
 .helpGroup h2 svg,.helpFooter svg{width:1.8cqw;height:1.8cqw;flex:none}
-.helpGroup dl{display:grid;grid-template-rows:repeat(4,minmax(0,1fr));min-height:0;flex:1;margin:.68cqw 0 0}
-.helpGroup:nth-of-type(1) dl{grid-template-rows:repeat(5,minmax(0,1fr))}
-.helpGroup:nth-of-type(3) dl{grid-template-rows:repeat(3,minmax(0,1fr))}
+.helpGroup dl{display:grid;grid-auto-rows:minmax(0,1fr);min-height:0;flex:1;margin:.68cqw 0 0}
 .helpGroup dl>div{border-top:1px solid #dfeaff36;display:flex;flex-direction:column;justify-content:center;gap:.28cqw;padding:.35cqw 0}
 .helpGroup dt{display:flex;gap:.65cqw;align-items:center;line-height:1.1}
 .helpGroup code,.helpFooter code,.helpShortcut code{font-family:Jet,monospace;font-weight:650;font-size:1.6cqw;white-space:nowrap}
+.helpGroup code{line-height:1.06}
 .helpGroup small{font:500 1.23cqw/1.35 Jet,monospace;padding:.13cqw .45cqw;border:1px solid #dfebff45;border-radius:.42cqw;color:#dde7ff;background:#15203966}
-.helpGroup dd{margin:0;color:#e3e7f2;font-size:1.5cqw;font-weight:550;line-height:1.25}
+.helpGroup dd{margin:0;color:#e3e7f2;font-size:1.45cqw;font-weight:550;line-height:1.14}
+.helpPermission{margin:0;color:#c9f3ea;font-size:1.42cqw;line-height:1.2}
 #card .helpFooter{display:grid;grid-template-columns:1.15fr 1fr;padding:0 1.45cqw;gap:1.3cqw;background:#14203950;font-size:1.49cqw}
 .helpFooter>div>span{color:#e1e9fa}
 .helpFooter small,.helpFooter small code{font-size:1.43cqw;color:#d9e3f7}

@@ -49,6 +49,7 @@ test('discord.js registers all declared commands in the selected scope', async (
   t.mock.method(client.rest, 'get', async path => stored.get(path) ?? []);
   t.mock.method(client.rest, 'post', async (path, { body }) => {
     calls.push([path, body.name]);
+    if (path.includes('/guilds/')) assert.equal(body.contexts, undefined);
     const saved = {
       ...JSON.parse(JSON.stringify(body)), nsfw: false, application_id: appId,
       id: String(345678901234567890n + BigInt(calls.length)),

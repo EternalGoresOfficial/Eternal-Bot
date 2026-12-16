@@ -40,6 +40,13 @@ const cases = [
   { view: 'map', map, record: null }, { view: 'daily', map, date: '2026-10-12' },
   { view: 'clan', clan, items }, { view: 'members', clan, items, sort: 'points' },
   { view: 'servers', items: items.slice(0, 5), total: 7, online: 14 },
+  { view: 'home', daily: { map, date: '2026-10-12' }, latestMaps: [map], online: 14, total: 7 },
+  { view: 'stats', player, history: [{ date: '2026-10-11', points: 2 }, { date: '2026-10-12', points: 5 }],
+    period: '2026-10-11 — 2026-10-12', delta: 5, partners: [{ username: other.username, finishes: 3 }] },
+  { view: 'records', map, mode: 'team', items: items.slice(0, 4).map(item => ({ ...item, players: [player, other] })) },
+  { view: 'clan-stats', clan, stats: { total_points: 320, points_gained_this_week: 32, top_members: items } },
+  { view: 'clan-history', clan, items: [{ title: 'Вступление', description: player.username, date: '2026-10-12' }] },
+  { view: 'clan-activity', clan, items: [] },
 ];
 
 let browser;

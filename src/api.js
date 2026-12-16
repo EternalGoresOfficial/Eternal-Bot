@@ -71,7 +71,13 @@ export function createApi({ fetchImpl = fetch, now = Date.now } = {}) {
       body = previous.body;
     } else if (response.ok) {
       try {
-        body = await response.json();
+        if (path === '/home' || path === '/home/feed') {
+          body = JSON.parse(await response.text(), (key, value, context) =>
+            key === 'id' && typeof value === 'number' && !Number.isSafeInteger(value)
+              && /^\d+$/.test(context.source) ? context.source : value);
+        } else {
+          body = await response.json();
+        }
       } catch {
         throw apiError(503);
       }
@@ -99,7 +105,7 @@ export function createApi({ fetchImpl = fetch, now = Date.now } = {}) {
     return body;
   }
 
-  return async function get(path, params = {}) {
+  return async function get(path, params = {}, { revalidate = false } = {}) {
     if (typeof path !== 'string' || (path !== '' && !/^(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%-]+)+$/.test(path))) {
       throw apiError(400);
     }
@@ -110,7 +116,7 @@ export function createApi({ fetchImpl = fetch, now = Date.now } = {}) {
     }
     const url = target.href;
     const previous = cache.get(url);
-    if (previous?.expires > now()) return previous.body;
+    if (!revalidate && previous?.expires > now()) return previous.body;
     if (pending.has(url)) return pending.get(url);
     const current = request(url, path, previous).finally(() => pending.delete(url));
     pending.set(url, current);

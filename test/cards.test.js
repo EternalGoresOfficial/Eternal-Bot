@@ -10,7 +10,9 @@ test('all card layouts tolerate missing fields and expose their readiness signal
     progress: 'progressPage', compare: 'comparePage', finishes: 'finishPage',
     finishes2: 'finishPage', points: 'topPage tableOnly', clans: 'topPage tableOnly',
     map: 'mapPage', daily: 'mapPage', clan: 'clanPage', members: 'membersPage',
-    servers: 'serversPage',
+    servers: 'serversPage', home: 'dashPage homeDash', stats: 'dashPage statsDash',
+    records: 'dashPage tableDash', 'clan-stats': 'dashPage statsDash clanDash',
+    'clan-history': 'dashPage tableDash timelineDash', 'clan-activity': 'dashPage tableDash timelineDash',
   };
   for (const [view, css] of Object.entries(views)) {
     const html = await cardHtml({ view }, noImage);
@@ -60,4 +62,35 @@ test('finish table labels the data and numbers replay references by row on every
   for (const label of ['Карта', 'Дата', 'Время', 'Место']) assert.ok(html.includes(`<span>${label}</span>`));
   assert.deepEqual([...html.matchAll(/class="runNumber">(\d+)</g)].map((match) => match[1]), ['1', '2']);
   assert.doesNotMatch(html, /class="pane run"/);
+});
+
+test('stats distinguishes points gained over the available period from the points balance', async () => {
+  const html = await cardHtml({
+    view: 'stats', player: { username: 'Игрок', points: 400 }, delta: 9,
+    history: [{ date: '2026-10-12', points: 3 }, { date: '2026-10-13', points: 9 }],
+    partners: [{ username: 'Напарник', finishes: 4 }], period: '2026-10-12 — 2026-10-13',
+  }, noImage);
+  assert.match(html, /Накопленные очки за период/);
+  assert.match(html, /Всего у игрока<\/span><strong>400/);
+  assert.match(html, /Набрано за период<\/span><strong>\+9/);
+  assert.match(html, /<polyline points="14\.00,112\.00 586\.00,12\.00"/);
+  assert.match(html, />Напарник<\/strong><span>4/);
+});
+
+test('records list the named team and home indicates an unavailable feed', async () => {
+  const records = await cardHtml({
+    view: 'records', mode: 'team', map: { name: 'Карта' },
+    items: [{ rank: 1, players: [{ username: '<Один>' }, { username: 'Два' }], time_ms: 10_400 }],
+  }, noImage);
+  assert.match(records, /Командные рекорды/);
+  assert.match(records, /&lt;Один&gt;, Два/);
+  assert.match(records, /00:10\.400/);
+  const home = await cardHtml({ view: 'home', online: 0, total: 0, unavailable: ['home'] }, noImage);
+  assert.match(home, /Игроки онлайн<\/span><strong>0/);
+  assert.match(home, /Лента пока недоступна/);
+  assert.match(home, /\/set · Выбрать игрока/);
+  const personalized = await cardHtml({
+    view: 'home', player: { username: 'Ник', rank: 5, points: 400, weekly_points: 12 },
+  }, noImage);
+  assert.match(personalized, /Ник<\/strong><small>#5 · 400 очков · \+12 за неделю/);
 });
