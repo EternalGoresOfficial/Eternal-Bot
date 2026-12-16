@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHandler, registerCommands } from '../src/discord/index.js';
 import { createService } from '../src/service.js';
+import { ComponentType, MessageFlags } from 'discord.js';
 
 function interaction(kind, data = {}) {
   const { args = {}, owner = 'author', ...properties } = data;
@@ -34,14 +35,64 @@ const setup = (overrides = {}, extras = {}) => {
   return { handle: createHandler({ service, render: async () => { throw new Error('test'); }, ...extras }), states };
 };
 
+function children(payload) {
+  assert.equal(payload.flags, MessageFlags.IsComponentsV2);
+  assert.equal(payload.components.length, 1);
+  const container = payload.components[0].toJSON();
+  assert.equal(container.type, ComponentType.Container);
+  return container.components;
+}
+
+const controls = payload => children(payload).flatMap(row => row.components ?? []);
 function componentData(event, action) {
-  const { components } = event.calls.findLast(([method]) => method === 'edit')[1];
-  return components.flatMap(row => row.toJSON().components).find(item => item.custom_id?.endsWith(`:${action}`));
+  const payload = event.calls.findLast(([method]) => method === 'edit')[1];
+  return controls(payload).find(item => item.custom_id?.endsWith(`:${action}`));
 }
 
 const component = (event, action) => componentData(event, action)?.custom_id;
 
-const contents = event => event.calls.at(-1)[1].content;
+const bodyText = payload => payload.content ?? children(payload).map(row => row.content).filter(Boolean).join('\n');
+const contents = event => bodyText(event.calls.at(-1)[1]);
+
+await test('slow profile and button edits show loading first, then replace the entire container', async () => {
+  const { handle } = setup({}, {
+    render: async () => {
+      await new Promise(resolve => setTimeout(resolve, 420));
+      return Buffer.from('mock PNG');
+    },
+  });
+  const profile = command('profile', { player: 'Mint' });
+  await handle(profile);
+  const edits = event => event.calls.filter(([kind]) => kind === 'edit').map(([, payload]) => payload);
+  const [loading, image] = edits(profile);
+  assert.match(bodyText(loading), /Загружаю профиль/);
+  assert.equal(controls(loading).length, 0);
+  const next = interaction('button', {
+    customId: component(profile, 'finishes'),
+    message: { components: image.components, attachments: new Map([['42', { id: '42', name: image.files[0].name }]]) },
+  });
+  await handle(next);
+  const [waiting, result] = edits(next);
+  assert.match(bodyText(waiting), /Загружаю финиши/);
+  assert.deepEqual(waiting.attachments, [{ id: '42' }]);
+  assert.equal(children(waiting).length, 1);
+  assert.deepEqual(result.attachments, []);
+  assert.equal(children(result)[0].type, ComponentType.MediaGallery);
+  assert.ok(component(next, 'back'));
+});
+
+await test('comparison opens the right-hand player and returns to the same pair', async () => {
+  const { handle, states } = setup();
+  const compare = command('compare', { player: 'one', opponent: 'two' });
+  await handle(compare);
+  const second = interaction('button', { customId: component(compare, 'other-profile') });
+  await handle(second);
+  assert.equal(states.at(-1).view, 'profile');
+  assert.equal(states.at(-1).id, 2);
+  const back = interaction('button', { customId: component(second, 'back') });
+  await handle(back);
+  assert.deepEqual(states.at(-1), { view: 'compare', id: 1, otherId: 2, page: 1 });
+});
 
 await test('upserts only the bot commands in the selected scope', async () => {
   const created = [];
@@ -153,7 +204,7 @@ await test('provides autocomplete and retries rejected attachments as text', asy
   const attempts = [];
   const event = interaction('command', { commandName: 'top', args: { subcommand: 'players', mode: 'weekly' }, editReply: async payload => {
     attempts.push(payload);
-    if (payload.files) {
+    if (payload.files?.length) {
       payload.attachments.push({ id: '0' });
       throw new Error('Missing Permissions');
     }
@@ -161,8 +212,8 @@ await test('provides autocomplete and retries rejected attachments as text', asy
   await handle(event);
   assert.equal(attempts.length, 2);
   assert.deepEqual(attempts[1].attachments, []);
-  assert.match(attempts[1].content, /Топ игроков\*\* · За неделю/);
-  assert.match(attempts[1].components.flatMap(row => row.toJSON().components).find(button => button.url).url, /tab=weekly$/);
+  assert.match(bodyText(attempts[1]), /Топ игроков\*\* · За неделю/);
+  assert.match(controls(attempts[1]).find(button => button.url).url, /tab=weekly$/);
 });
 
 await test('sorts members from the first page and labels both current and next sorting', async () => {
@@ -214,7 +265,7 @@ await test('uses text without rendering when the bot cannot attach files', async
   await handle(event);
   assert.equal(renders, 0);
   assert.match(contents(event), /Профиль/);
-  assert.equal(event.calls.at(-1)[1].files, undefined);
+  assert.deepEqual(event.calls.at(-1)[1].files, []);
 });
 
 await test('does not load or render a comparison between two queries for the same player', async () => {
@@ -251,7 +302,8 @@ await test('profile by nickname opens the correct clan, roster and another membe
     await handle(event);
     const reply = event.calls.at(-1)[1];
     assert.equal(reply.files.length, 1);
-    assert.ok(reply.components.length <= 5 && reply.components.every(row => row.components.length <= 5));
+    const rows = children(reply).filter(row => row.type === ComponentType.ActionRow);
+    assert.ok(rows.length <= 5 && rows.every(row => row.components.length <= 5));
   }
   assert.deepEqual(views, [
     ['profile', 8], ['progress', 8], ['clan', 12], ['members', 12],

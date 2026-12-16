@@ -17,10 +17,12 @@ header,footer{padding:1.5cqw 2cqw;gap:1.8cqw}
 #profileModes button{padding:.75cqw 1.2cqw;border:1px solid #ffffff24;border-radius:.85cqw;color:#dbdce8}
 #profileModes button:hover,#profileModes button[aria-pressed=true]{color:white;background:#535463}
 #preview{background:#202024;border-radius:2.2cqw;box-shadow:0 2cqw 5cqw #0003}
-#actions{margin-top:1.45cqw;gap:.9cqw;flex-wrap:wrap}
-#actions>*{background:#38383e;padding:1.15cqw 1.75cqw;min-height:4.7cqw;border-radius:.85cqw;border:1px solid #ffffff14;font-size:1.76cqw}
-#actions>*:hover,#actions [aria-pressed=true]{background:#535463}
-#actions a:first-of-type{margin-left:auto}
+#actions{margin-top:1.45cqw;flex-direction:column;align-items:stretch}
+.actionRow{display:flex;gap:.9cqw;flex-wrap:wrap}
+.actionRow+.actionRow{margin-top:1.25cqw;padding-top:1.25cqw;border-top:1px solid #ffffff21}
+.actionRow>*{background:#38383e;padding:1.15cqw 1.75cqw;min-height:4.7cqw;border-radius:.85cqw;border:1px solid #ffffff14;font-size:1.76cqw}
+.actionRow :is([data-to=compare],[data-to=members],[data-to=finishes2],[data-to=daily]){background:#5865f2}
+.actionRow>*:hover{filter:brightness(1.2)}
 footer{justify-content:space-between;font-size:1.44cqw}
 #switcher{gap:1cqw}#switcher button{padding:.75cqw 1.35cqw;border-radius:.85cqw;background:#ffffff0b}
 #card{font-variant-numeric:tabular-nums;background:#101014}
@@ -99,7 +101,8 @@ footer{justify-content:space-between;font-size:1.44cqw}
 .rankmedal{gap:.9cqw;margin-top:2.1cqw;border:1px solid #ffffff42;box-shadow:inset 0 .2cqw .75cqw #fff1;background:#08091433;border-radius:3cqw;padding:1cqw 2cqw;color:var(--accent);font-size:2.3cqw;font-weight:800}
 .rankmedal svg{width:2.5cqw;height:2.5cqw}
 .versus{padding:2.2cqw 2.7cqw 2.95cqw;justify-content:space-between}
-.vs{font-size:3.7cqw;font-style:italic;line-height:1.25;font-weight:800;letter-spacing:-.24cqw;background:linear-gradient(135deg,#d9e8ff,#fff 40%,#b5b4c6 58%,#f4e3ff);color:transparent;background-clip:text;text-shadow:none}
+/* Keep the gradient under the overhanging glyphs of the synthetic italic. */
+.vs{font-size:3.7cqw;font-style:italic;line-height:1.25;font-weight:800;letter-spacing:-.24cqw;padding:.3cqw 1cqw;margin-block:-.3cqw;flex-shrink:0;background:linear-gradient(135deg,#d9e8ff,#fff 40%,#b5b4c6 58%,#f4e3ff);color:transparent;background-clip:text;text-shadow:none}
 .duelRow{width:100%}.duelRow>div{justify-content:space-between;position:relative}
 .duelRow strong{font-size:2.4cqw;color:#d6edff}.duelRow strong:last-child{color:#f1dfff}
 .duelRow span{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:1.75cqw;color:#e3e3ed}
@@ -161,7 +164,7 @@ body{align-items:start;padding-top:4vh}
 #profileModes button{font-size:3cqw;min-height:9cqw;padding:1.4cqw 3cqw;border-radius:1.6cqw}
 #menu svg, #switcher svg{width:4cqw;height:4cqw}
 .mark,.type,.pager,footer{font-size:2.65cqw}
-#actions>*{font-size:2.55cqw;min-height:8.4cqw;padding:1.1cqw 1.5cqw}
+.actionRow>*{font-size:2.55cqw;min-height:8.4cqw;padding:1.1cqw 1.5cqw}
 #actions svg{width:3.2cqw;height:3.2cqw}
 #switcher button{padding:2cqw 3cqw}
 }

@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { ActionRowBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { commands, help } from './commands.js';
 import { action, buttonRows, limit, safe, selectionRow } from './components.js';
-import { controls, fallback, heading, nextMode, nextSort, ownerId, shortcuts } from './views.js';
+import { fallback, heading, navigation, nextMode, nextSort, ownerId } from './views.js';
+import { cardPayload } from './container.js';
+import { withLoading } from './loading.js';
 
 export { registerCommands } from './commands.js';
 
@@ -57,6 +59,7 @@ function navigate(session, id, value) {
   const back = [...history, state].slice(-8);
   const move = next => ({ state: next, history: back });
   if (id === 'back') return { state: history.at(-1), history: history.slice(0, -1) };
+  if (id === 'other-profile') return move({ view: 'profile', id: state.otherId });
   if (id === 'select') {
     const index = selectIndex(value, (matches ?? menu).length);
     if (index < 0) return null;
@@ -105,7 +108,11 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
     }
   }
 
-  async function show(interaction, request) {
+  function show(interaction, request) {
+    return withLoading(interaction, request.state, edit => buildReply(interaction, request, edit));
+  }
+
+  async function buildReply(interaction, request, edit) {
     let { state, pending = [], history = [] } = request;
     state = { page: 1, ...state };
     const key = randomUUID();
@@ -123,12 +130,14 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
         Object.assign(session, { pending, matches });
         session.actions.add('select');
         const options = matches.map(match => ({ label: match.name, description: `#${match.id}` }));
-        const components = [selectionRow(options, prefix)];
+        const groups = [[selectionRow(options, prefix)]];
         if (history.length) {
           session.actions.add('back');
-          components.push(...buttonRows([action('back', 'Назад')], prefix));
+          groups.push(buttonRows([action('back', 'Назад', { emoji: '↩️' })], prefix));
         }
-        await interaction.editReply({ content: `${titles[kind]} · несколько совпадений для «${safe(limit(query, 100))}».`, attachments: [], components, allowedMentions: mentionPolicy });
+        await edit(cardPayload({
+          description: `${titles[kind]} · несколько совпадений для «${safe(limit(query, 100))}».`, groups,
+        }));
         prune();
         sessions.set(key, { ...session, expires: now() + ttl });
         return;
@@ -143,17 +152,8 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
     }
     const model = await service.load(state);
     state = { ...state, page: model.page ?? state.page };
-    const buttons = controls(model, state);
-    if (history.length) buttons.push(action('back', 'Назад'));
-    for (const item of buttons) if (item?.id && !item.disabled) session.actions.add(item.id);
-    const components = buttonRows(buttons, prefix);
-    const menu = shortcuts(model, state);
-    if (menu.length) {
-      session.actions.add('select');
-      const placeholder = state.view === 'finishes' ? 'Открыть карту из списка'
-        : state.view === 'clans' ? 'Открыть клан из списка' : 'Открыть профиль игрока';
-      components.push(selectionRow(menu, prefix, placeholder));
-    }
+    const { groups, actions, menu } = navigation(model, state, history.at(-1) ?? false, prefix);
+    session.actions = actions;
     const description = fallback(model, state);
     const canAttach = interaction.appPermissions?.has(PermissionFlagsBits.AttachFiles) ?? true;
     let image;
@@ -166,19 +166,15 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
     }
     const hasImage = Buffer.isBuffer(image) && image.length > 0 &&
       image.length <= (interaction.attachmentSizeLimit ?? 10 * 1024 * 1024);
-    const payload = { content: description.slice(0, 1980), attachments: [], components, allowedMentions: mentionPolicy };
+    const payload = { description, heading: heading(model, state), groups };
     if (hasImage) {
       try {
-        // discord.js appends upload metadata to the supplied attachments array.
-        // Keep the text retry independent of that array.
-        await interaction.editReply({ ...payload, attachments: [], content: heading(model, state),
-          files: [{ attachment: image, name: 'eternal-gores.png', description: description.slice(0, 1000) }],
-        });
+        await edit(cardPayload({ ...payload, image }));
       } catch {
-        await interaction.editReply(payload);
+        await edit(cardPayload(payload));
       }
     } else {
-      await interaction.editReply(payload);
+      await edit(cardPayload(payload));
     }
     if (session.actions.size) {
       prune();
@@ -213,7 +209,7 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
       try {
         await show(interaction, initial(interaction));
       } catch (error) {
-        await interaction.editReply({ content: explanation(error), allowedMentions: mentionPolicy });
+        await interaction.editReply(cardPayload({ description: explanation(error) }));
       }
       return;
     }

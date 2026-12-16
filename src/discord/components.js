@@ -20,8 +20,8 @@ function siteUrl(path) {
   return null;
 }
 
-export const action = (id, label, disabled = false) => ({ id, label, disabled });
-export const link = (path, label) => ({ url: siteUrl(path), label });
+export const action = (id, label, { emoji, primary = false } = {}) => ({ id, label, emoji, primary });
+export const link = (path, label, emoji = '🌐') => ({ url: siteUrl(path), label, emoji });
 export const profileLink = (id, label = 'На сайте') => link(`/profile/id/${encodeURIComponent(id)}`, label);
 export const clanLink = id => link(`/clans/${encodeURIComponent(id)}`, 'На сайте');
 export const mapLink = id => link(`/maps/${encodeURIComponent(id)}/preview`, 'Превью карты');
@@ -30,8 +30,9 @@ export function buttonRows(items, prefix) {
   const rows = [];
   for (const item of items.filter(Boolean)) {
     const button = new ButtonBuilder().setLabel(limit(item.label));
+    if (item.emoji) button.setEmoji(item.emoji);
     if (item.url) button.setStyle(ButtonStyle.Link).setURL(item.url);
-    else if (item.id) button.setStyle(ButtonStyle.Secondary).setCustomId(`${prefix}:${item.id}`).setDisabled(item.disabled);
+    else if (item.id) button.setStyle(item.primary ? ButtonStyle.Primary : ButtonStyle.Secondary).setCustomId(`${prefix}:${item.id}`);
     else continue;
     if (!rows.length || rows.at(-1).components.length === 5) rows.push(new ActionRowBuilder());
     rows.at(-1).addComponents(button);

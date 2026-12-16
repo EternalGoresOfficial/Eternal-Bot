@@ -1,5 +1,7 @@
 // Offline end-to-end rendering check. No Discord client, API or .env needed.
 import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { cardHtml } from '../src/cards/template.js';
 import { createRenderer } from '../src/render.js';
 
 const player = {
@@ -28,7 +30,13 @@ const cases = [
   { view: 'servers', items: items.slice(0, 5), total: 7, online: 14 },
 ];
 
-const renderer = createRenderer();
+let browser;
+const renderer = createRenderer({
+  launch: async (options) => {
+    browser = await chromium.launch(options);
+    return browser;
+  },
+});
 try {
   for (const model of cases) {
     const png = await renderer.render({ page: 1, ...model });
@@ -36,6 +44,24 @@ try {
     assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a');
     assert.ok(png.readUInt32BE(16) >= 1800 && png.readUInt32BE(20) >= 1000);
     console.log(model.view, png.length, 'bytes');
+  }
+  const page = await browser.newPage({ viewport: { width: 980, height: 600 }, offline: true });
+  try {
+    await page.setContent(await cardHtml({ view: 'compare', player, other }, async () => ''));
+    await page.waitForFunction(() => window.readyView === true);
+    const bounds = await page.locator('.vs').evaluate((element) => {
+      const style = getComputedStyle(element);
+      const context = document.createElement('canvas').getContext('2d');
+      context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      context.letterSpacing = style.letterSpacing;
+      const ink = context.measureText(element.textContent);
+      const box = element.getBoundingClientRect();
+      const padding = parseFloat(style.paddingLeft);
+      return { inkLeft: padding - ink.actualBoundingBoxLeft, inkRight: padding + ink.actualBoundingBoxRight, width: box.width };
+    });
+    assert.ok(bounds.inkLeft >= 0 && bounds.inkRight <= bounds.width, JSON.stringify(bounds));
+  } finally {
+    await page.close();
   }
 } finally {
   await renderer.close();

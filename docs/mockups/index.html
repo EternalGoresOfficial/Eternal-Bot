@@ -82,10 +82,12 @@ header,footer{padding:1.5cqw 2cqw;gap:1.8cqw}
 #profileModes button{padding:.75cqw 1.2cqw;border:1px solid #ffffff24;border-radius:.85cqw;color:#dbdce8}
 #profileModes button:hover,#profileModes button[aria-pressed=true]{color:white;background:#535463}
 #preview{background:#202024;border-radius:2.2cqw;box-shadow:0 2cqw 5cqw #0003}
-#actions{margin-top:1.45cqw;gap:.9cqw;flex-wrap:wrap}
-#actions>*{background:#38383e;padding:1.15cqw 1.75cqw;min-height:4.7cqw;border-radius:.85cqw;border:1px solid #ffffff14;font-size:1.76cqw}
-#actions>*:hover,#actions [aria-pressed=true]{background:#535463}
-#actions a:first-of-type{margin-left:auto}
+#actions{margin-top:1.45cqw;flex-direction:column;align-items:stretch}
+.actionRow{display:flex;gap:.9cqw;flex-wrap:wrap}
+.actionRow+.actionRow{margin-top:1.25cqw;padding-top:1.25cqw;border-top:1px solid #ffffff21}
+.actionRow>*{background:#38383e;padding:1.15cqw 1.75cqw;min-height:4.7cqw;border-radius:.85cqw;border:1px solid #ffffff14;font-size:1.76cqw}
+.actionRow :is([data-to=compare],[data-to=members],[data-to=finishes2],[data-to=daily]){background:#5865f2}
+.actionRow>*:hover{filter:brightness(1.2)}
 footer{justify-content:space-between;font-size:1.44cqw}
 #switcher{gap:1cqw}#switcher button{padding:.75cqw 1.35cqw;border-radius:.85cqw;background:#ffffff0b}
 #card{font-variant-numeric:tabular-nums;background:#101014}
@@ -164,7 +166,8 @@ footer{justify-content:space-between;font-size:1.44cqw}
 .rankmedal{gap:.9cqw;margin-top:2.1cqw;border:1px solid #ffffff42;box-shadow:inset 0 .2cqw .75cqw #fff1;background:#08091433;border-radius:3cqw;padding:1cqw 2cqw;color:var(--accent);font-size:2.3cqw;font-weight:800}
 .rankmedal svg{width:2.5cqw;height:2.5cqw}
 .versus{padding:2.2cqw 2.7cqw 2.95cqw;justify-content:space-between}
-.vs{font-size:3.7cqw;font-style:italic;line-height:1.25;font-weight:800;letter-spacing:-.24cqw;background:linear-gradient(135deg,#d9e8ff,#fff 40%,#b5b4c6 58%,#f4e3ff);color:transparent;background-clip:text;text-shadow:none}
+/* Keep the gradient under the overhanging glyphs of the synthetic italic. */
+.vs{font-size:3.7cqw;font-style:italic;line-height:1.25;font-weight:800;letter-spacing:-.24cqw;padding:.3cqw 1cqw;margin-block:-.3cqw;flex-shrink:0;background:linear-gradient(135deg,#d9e8ff,#fff 40%,#b5b4c6 58%,#f4e3ff);color:transparent;background-clip:text;text-shadow:none}
 .duelRow{width:100%}.duelRow>div{justify-content:space-between;position:relative}
 .duelRow strong{font-size:2.4cqw;color:#d6edff}.duelRow strong:last-child{color:#f1dfff}
 .duelRow span{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:1.75cqw;color:#e3e3ed}
@@ -226,7 +229,7 @@ body{align-items:start;padding-top:4vh}
 #profileModes button{font-size:3cqw;min-height:9cqw;padding:1.4cqw 3cqw;border-radius:1.6cqw}
 #menu svg, #switcher svg{width:4cqw;height:4cqw}
 .mark,.type,.pager,footer{font-size:2.65cqw}
-#actions>*{font-size:2.55cqw;min-height:8.4cqw;padding:1.1cqw 1.5cqw}
+.actionRow>*{font-size:2.55cqw;min-height:8.4cqw;padding:1.1cqw 1.5cqw}
 #actions svg{width:3.2cqw;height:3.2cqw}
 #switcher button{padding:2cqw 3cqw}
 }
@@ -466,22 +469,23 @@ const head=(icon,title,sub)=>`<div class="pane headband"><div>${svg[icon]}<stron
 const photo=img('avatar','tiny')+one.username;
 const profileLink=ext('/profile/id/11','На сайте');
 const pp=go('profile','Профиль','UserRound'),cl=go('clan','Клан','Shield'), pr=go('progress','Прогресс','ChartNoAxesColumn'),fi=go('finishes','Финиши','Flag'),co=go('compare','Сравнить','Swords'),mp=go('map','Himalaya','Map');
-const tops=[go('points','Игроки','Trophy'),go('clans','Кланы','Shield')];
+const tops=[go('points','Топ игроков','Trophy'),go('clans','Топ кланов','Shield')];
 const groups=[['profile','Профиль','UserRound'],['progress','Прогресс','ChartNoAxesColumn'],['compare','Сравнение','Swords'],['finishes','Финиши','Flag'],['points','Топы','Trophy'],['map','Карты','Map'],['clan','Клан','Shield'],['servers','Серверы','Server']];
 const screens={};
 function add(id,group,title,style,bg,mode,body,actions){
- screens[id]={id,group,title,style,bg,mode,body,actions:actions.filter(Boolean).join('')};
+ const rows=actions.map(row=>row.filter(Boolean));
+ screens[id]={id,group,title,style,bg,mode,body,actions:rows.filter(row=>row.length).map(row=>'<div class="actionRow">'+row.join('')+'</div>').join('')};
 }
-add('profile','profile','RoflikBEST','profile','banner','player',data.profile,[pr,co,fi,cl,profileLink]);
+add('profile','profile','RoflikBEST','profile','banner','player',data.profile,[[pr,co,fi,cl],[profileLink]]);
 const soloProfile=document.createElement('template');
 soloProfile.innerHTML=data.profile;
 soloProfile.content.querySelector('[data-clan-membership]').remove();
-add('profile-solo','profile','RoflikBEST · Без клана','profile profileSolo','banner','player',soloProfile.innerHTML,[pr,co,fi,profileLink]);
+add('profile-solo','profile','RoflikBEST · Без клана','profile profileSolo','banner','player',soloProfile.innerHTML,[[pr,co,fi],[profileLink]]);
 const total=one.difficulties.reduce((a,r)=>a+r.total,0),ratio=one.maps_completed/total*100;
 const hue=['#99eac0','#8fc6ff','#ffbf83','#ff898e','#d89aff','#9ae3ff','#fd99cd','#d2d3ff'];
 add('progress','progress','Прогресс','progressPage','banner','player',
  `<div class="pane gauge">${tag('Target','Прогресс')}<div class="ring" style="--pct:${ratio}%"><div><b>${Math.round(ratio)}%</b><span>пройдено</span></div></div><strong>56 <em>/ ${num(total)}</em></strong><div class="muted">карт всех сложностей</div><div class="who">${photo}</div></div>`+
- one.difficulties.map((r,i)=>`<div class="pane skill" style="--c:${hue[i]}"><div><strong><i></i>${r.difficulty}</strong><span>${r.completed}<em> / ${r.total}</em></span></div>${bar(r.completed,r.total,hue[i])}</div>`).join(''),[pp,fi,co,profileLink]);
+ one.difficulties.map((r,i)=>`<div class="pane skill" style="--c:${hue[i]}"><div><strong><i></i>${r.difficulty}</strong><span>${r.completed}<em> / ${r.total}</em></span></div>${bar(r.completed,r.total,hue[i])}</div>`).join(''),[[pp,fi,co,cl],[profileLink]]);
 function duelist(p,key,accent){
  return `<div class="pane duelist" style="--accent:${accent}"><div class="brand">ETERNAL-GORES</div>${img(key,'cmpAvatar')}<b>${esc(p.username)}</b><div class="muted">${esc(p.clan?.tag)}</div><div class="rankmedal">${svg.Trophy} #${p.rank}</div></div>`;
 }
@@ -490,11 +494,11 @@ const vsRows=metrics.map(([label,key,format])=>{
  const a=key==='streak'?one.streak.current:one[key],b=key==='streak'?two.streak.current:two[key];
  return `<div class="duelRow"><div><strong>${format(a)}</strong><span>${label}</span><strong>${format(b)}</strong></div><div class="halves">${bar(a,Math.max(a,b,1),'#c4deff')}${bar(b,Math.max(a,b,1),'#e1caff')}</div></div>`;
 }).join('');
-add('compare','compare','Сравнение','comparePage','banner','duel',duelist(one,'avatar','#bfdcff')+`<div class="pane versus"><div class="vs">VS</div>${vsRows}</div>`+duelist(two,'player2','#e1caff'),[pp,pr,fi,ext('/profile/id/3','sneznyyy')]);
+add('compare','compare','Сравнение','comparePage','banner','duel',duelist(one,'avatar','#bfdcff')+`<div class="pane versus"><div class="vs">VS</div>${vsRows}</div>`+duelist(two,'player2','#e1caff'),[[go('profile',esc(one.username),'UserRound'),ext('/profile/id/3',esc(two.username))],[profileLink]]);
 function finishPage(offset){
  const subset=finishes.slice(offset,offset+4);
  const body=head('Flag','Финиши по картам',photo)+subset.map(r=>`<a class="pane run" href="${site}/maps/${r.map_id}/preview" target="_blank" rel="noopener noreferrer" aria-label="Карта ${esc(r.name)}">${img('map-'+r.map_id,'thumb')}<div class="runName"><strong>${esc(r.name)}</strong><small>${r.difficulty} · ${r.team?'Команда':'Личный'}</small></div><span class="date">${date(r.finished_at)}</span><strong class="mono">${timer(r.time_ms)}</strong><div class="ranktag">${r.rank?'#'+r.rank:'—'}</div>${svg.ChevronRight}</a>`).join('');
- add(offset?'finishes2':'finishes','finishes','Финиши','finishPage','banner','player',body,[pp,go(offset?'finishes':'finishes2',offset?'Предыдущие':'Ещё 4',offset?'ChevronLeft':'ChevronRight'),...subset.filter(r=>r.replay_path).map(r=>ext(r.replay_path,'Реплей '+esc(r.name)))]);
+ add(offset?'finishes2':'finishes','finishes','Финиши','finishPage','banner','player',body,[[pp],subset.filter(r=>r.replay_path).map(r=>ext(r.replay_path,'Реплей '+esc(r.name))),[go(offset?'finishes':'finishes2',offset?'Предыдущие':'Ещё 4',offset?'ChevronLeft':'ChevronRight')],[profileLink]]);
 }
 finishPage(0);finishPage(4);
 const topTitles={points:'Очки',clans:'Кланы'};
@@ -509,7 +513,7 @@ for(const [id,title] of Object.entries(topTitles)){
  };
  const body=head('Trophy',isClan?'Топ кланов':'Топ игроков',isClan?'Общий зачёт':title)+list.slice(0,3).map(place).join('')+
  `<div class="pane lower">${list.slice(3).map(r=>`<div><span>#${r.rank}</span><strong>${name(r)}</strong><span>${isClan?esc(r.tag):esc(r.clan?.tag)}</span><span>${r[isClan?'members':'maps_completed']} ${svg[isClan?'Users':'Flag']}</span><strong>${score(r)}</strong></div>`).join('')}</div>`;
- add(id,'points','Топ · '+title,'topPage',isClan?'map-607':'map-4308','podium',body,[...tops,ext(isClan?'/clans':'/leaderboard?tab='+id,'На сайте')]);
+ add(id,'points','Топ · '+title,'topPage',isClan?'map-607':'map-4308','podium',body,[[tops[isClan?0:1]],[ext(isClan?'/clans':'/leaderboard?tab='+id,'На сайте')]]);
 }
 const crown=go('daily','Карта дня','Sun');
 function mapInfo(m,id,bg){
@@ -519,7 +523,7 @@ function mapInfo(m,id,bg){
  const link='/maps/'+m.id+'/preview';
  const text=`<div class="mapTitle"><div>${tag(isDaily?'Sun':'Map',isDaily?'Карта дня · '+date(daily.date):'Карта #'+m.id)}</div><h1>${esc(m.name)}</h1><div class="auth">Автор · ${esc(m.author)}</div><div class="stars">${stars}</div></div>
  <div class="mapBrand">ETERNAL-GORES</div><div class="strip">${metric('Mountain','Сложность',esc(m.difficulty))}${metric('Star','Награда','+'+m.points)}${metric('Flag','Финиши',num(m.finishes))}${end}</div>`;
- add(id,'map',m.name,'mapPage',bg,'land',text,[isDaily?mp:crown,my?fi:null,ext(link,'Превью карты'),ext('/leaderboard?map_id='+m.id,'Рекорды')]);
+ add(id,'map',m.name,'mapPage',bg,'land',text,[[isDaily?mp:crown,my?fi:null],[ext(link,'Превью карты'),ext('/leaderboard?map_id='+m.id,'Рекорды')]]);
 }
 mapInfo(himalaya,'map','himalaya');mapInfo(daily.map,'daily','daily');
 const roster=go('members','Состав','Users'),tc=go('clans','Топ кланов','Trophy'),lc=ext('/clans/16','На сайте');
@@ -539,15 +543,15 @@ add('clan','clan',clan.name,'clanPage','clan-banner','clan',
  <div class="pane clanRoster">
    <div class="clanRosterTitle">${tag('Users','Состав клана')}<small>Очки</small></div>
    <ul>${members.map(m=>`<li><strong>${esc(m.username)}</strong>${m.role==='owner'?'<span>Владелец</span>':''}<b>${num(m.points)}</b></li>`).join('')}</ul>
- </div>`,[roster,tc,pp,lc]);
+ </div>`,[[roster,tc,pp],[lc]]);
 add('members','clan','Состав '+clan.name,'membersPage','clan-banner','clan',head('Users',clan.name,`Состав · ${clan.member_count} / ${clan.max_members}`)+
- `<div class="pane memberList"><div class="member cols"><span>№</span><span>Игрок</span><span>Роль</span><span>Финиши</span><span>Очки ↓</span></div>${members.map((m,i)=>`<div class="member${m.role==='owner'?' ownerRow':''}"><span>${i+1}</span><strong>${esc(m.username)}</strong><span>${m.role==='owner'?'Владелец':'Участник'}</span><span>${num(m.total_finishes)}</span><strong>${num(m.points)}</strong></div>`).join('')}</div>`,[cl,tc,pp,lc]);
+ `<div class="pane memberList"><div class="member cols"><span>№</span><span>Игрок</span><span>Роль</span><span>Финиши</span><span>Очки ↓</span></div>${members.map((m,i)=>`<div class="member${m.role==='owner'?' ownerRow':''}"><span>${i+1}</span><strong>${esc(m.username)}</strong><span>${m.role==='owner'?'Владелец':'Участник'}</span><span>${num(m.total_finishes)}</span><strong>${num(m.points)}</strong></div>`).join('')}</div>`,[[cl,tc,pp],[lc]]);
 const region={'eu:ru':'Россия','eu:de':'Германия','na:us':'США'};
 {
  const list=[...data.servers.servers].sort((a,b)=>b.online-a.online),count=list.reduce((a,b)=>a+b.online,0);
  const body=`<div class="pane live"><div class="brand">ETERNAL-GORES</div>${svg.Radio}<h2>${count}</h2><span>Игроков онлайн</span><div class="livefoot"><span>Регион <strong>Все</strong></span><span>Серверов <strong>${list.length}</strong></span></div></div>
  <div class="pane serverList"><div class="serverHeading">${svg.Server}<strong>Серверы</strong><span>По числу игроков</span></div>${list.slice(0,5).map(s=>`<div class="server"><div><strong>${esc(s.map)}</strong><small>${region[s.location]} · ${s.name.match(/#\d+/)?.[0]||''}</small></div><div class="srvbar">${bar(s.online,s.max_players,'#9af2e3')}</div><span>${s.online} <em>/ ${s.max_players}</em></span></div>`).join('')}</div>`;
- add('servers','servers','Серверы','serversPage','map-529','podium',body,[ext('/game-servers','На сайте')]);
+ add('servers','servers','Серверы','serversPage','map-529','podium',body,[[ext('/game-servers','На сайте')]]);
 }
 window.exportsList=['profile','profile-solo','progress','compare','finishes','finishes2','points','clans','map','daily','clan','members','servers'];
 const order=window.exportsList;

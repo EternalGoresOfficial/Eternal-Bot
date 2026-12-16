@@ -1,4 +1,4 @@
-import { action, clanLink, link, mapLink, profileLink, safe } from './components.js';
+import { action, buttonRows, clanLink, link, mapLink, profileLink, safe, selectionRow } from './components.js';
 
 const formatted = new Intl.NumberFormat('ru-RU');
 const number = value => typeof value === 'number' && Number.isFinite(value) ? formatted.format(value) : '—';
@@ -67,40 +67,73 @@ export function fallback(model, state) {
   }
 }
 
-export function controls(model, state) {
+const contextButton = (id, label, emoji, primary = false) => action(id, label, { emoji, primary });
+
+function layout(model, state, previous) {
   const { player, other, clan, map, items = [] } = model;
-  const profile = action('profile', 'Профиль');
-  const progress = action('progress', 'Прогресс');
-  const finishes = action('finishes', 'Финиши');
-  const compare = action('compare-modal', 'Сравнить');
+  const toProfile = (id, label = 'Профиль') =>
+    id && !(previous?.view === 'profile' && previous.id === id) &&
+      contextButton('profile', label, '👤');
+  const profile = toProfile(player?.id ?? state.id);
+  const progress = contextButton('progress', 'Прогресс', '📈');
+  const finishes = contextButton('finishes', 'Финиши', '🏁');
+  const compare = contextButton('compare-modal', 'Сравнить', '⚔️', true);
+  const clanButton = player?.clan && contextButton('clan', 'Клан', '🛡️');
   const onSite = player && profileLink(player.id ?? state.id);
-  const pagination = [
-    (model.page ?? 1) > 1 && action('previous', 'Предыдущие'),
-    model.hasNext && action('next', state.view === 'finishes' ? 'Ещё 4' : 'Далее'),
+  const pages = [
+    (model.page ?? 1) > 1 && contextButton('previous', 'Предыдущие', '◀️'),
+    model.hasNext && contextButton('next', state.view === 'finishes' ? 'Ещё 4' : 'Далее', '▶️', true),
   ];
   switch (state.view) {
-    case 'profile': return [progress, compare, finishes, player.clan && action('clan', 'Клан'), onSite];
-    case 'progress': return [profile, finishes, compare, player.clan && action('clan', 'Клан'), onSite];
-    case 'compare': return [profile, progress, finishes, profileLink(other.id ?? state.otherId, other.username)];
-    case 'finishes':
-      return [profile, ...pagination, ...items.map(item => item.replay_path && link(item.replay_path, `Реплей ${item.name ?? `карты #${item.map_id}`}`))];
+    case 'profile': return [[progress, compare, finishes, clanButton], [], [onSite]];
+    case 'progress': return [[profile, finishes, compare, clanButton], [], [onSite]];
+    case 'compare': return [[contextButton('profile', player.username, '👤'),
+      contextButton('other-profile', other.username, '👤')], [onSite]];
+    case 'finishes': {
+      const replays = items.slice(0, 4)
+        .map(item => item.replay_path && link(item.replay_path, `Реплей ${item.name ?? `карты #${item.map_id}`}`, '🎬'));
+      return [[profile], replays, pages, [onSite]];
+    }
     case 'points':
-    case 'clans':
-      return [action('points', 'Игроки', state.view === 'points'), action('clans', 'Кланы', state.view === 'clans'), ...pagination,
-        action('mode', modeActions[nextMode(state)]), link(state.view === 'points' ? `/leaderboard?tab=${state.mode}` : `/clans?mode=${state.mode}`, 'На сайте')];
+    case 'clans': {
+      const isPlayers = state.view === 'points';
+      return [[isPlayers ? contextButton('clans', 'Топ кланов', '🛡️') : contextButton('points', 'Топ игроков', '🏆')],
+        [contextButton('mode', modeActions[nextMode(state)], '📊')], pages,
+        [link(isPlayers ? `/leaderboard?tab=${state.mode}` : `/clans?mode=${state.mode}`, 'На сайте')]];
+    }
     case 'map':
     case 'daily': {
       const id = map.id ?? state.id;
-      return [state.view === 'map' ? action('daily', 'Карта дня') : action('map', 'Карточка карты'),
-        state.playerId && finishes, mapLink(id), link(`/leaderboard?map_id=${encodeURIComponent(id)}`, 'Рекорды')];
+      return [[state.view === 'map' ? contextButton('daily', 'Карта дня', '☀️', true) : contextButton('map', 'Карточка карты', '🗺️', true),
+        state.playerId && finishes], [], [mapLink(id), link(`/leaderboard?map_id=${encodeURIComponent(id)}`, 'Рекорды', '🏆')]];
     }
     case 'clan':
-    case 'members':
-      return [state.view === 'clan' ? action('members', 'Состав') : action('clan', 'Клан'), action('clans', 'Топ кланов'),
-        state.playerId ? profile : ownerId(model) && action('profile', 'Профиль владельца'), clanLink(clan.id ?? state.id),
-        ...(state.view === 'members' ? [...pagination, action('sort', `Сортировать ${sortNames[nextSort(state)].toLowerCase()}`)] : [])];
-    case 'servers': return [...pagination, link('/game-servers', 'На сайте')];
+    case 'members': {
+      const isClan = state.view === 'clan';
+      return [[isClan ? contextButton('members', 'Состав', '👥', true) : contextButton('clan', 'Клан', '🛡️'),
+        contextButton('clans', 'Топ кланов', '🏆'),
+        state.playerId ? toProfile(state.playerId) : toProfile(ownerId(model), 'Профиль владельца')],
+      isClan ? [] : [contextButton('sort', `Сортировать ${sortNames[nextSort(state)].toLowerCase()}`, '↕️')],
+      isClan ? [] : pages,
+      [clanLink(clan.id ?? state.id)]];
+    }
+    case 'servers': return [[], pages, [link('/game-servers', 'На сайте')]];
   }
+}
+
+export function navigation(model, state, previous, prefix) {
+  const items = layout(model, state, previous);
+  if (previous) items.at(-1).unshift(contextButton('back', 'Назад', '↩️'));
+  const groups = items.map(group => buttonRows(group, prefix));
+  const actions = new Set(items.flat().filter(item => item?.id).map(item => item.id));
+  const menu = shortcuts(model, state);
+  if (menu.length) {
+    const placeholder = state.view === 'finishes' ? 'Открыть карту из списка'
+      : state.view === 'clans' ? 'Открыть клан из списка' : 'Открыть профиль игрока';
+    groups[0].push(selectionRow(menu, prefix, placeholder));
+    actions.add('select');
+  }
+  return { groups, actions, menu };
 }
 
 export function shortcuts(model, state) {
