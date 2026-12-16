@@ -1,0 +1,7 @@
+services:
+  bot:
+    image: ${ETERNAL_BOT_IMAGE:-ghcr.io/eternalgoresofficial/eternal-bot:main}
+    env_file:
+      - bot.env
+    init: true
+    restart: unless-stopped

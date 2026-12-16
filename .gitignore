@@ -1,0 +1,10 @@
+node_modules/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+*.env
+.DS_Store
+Thumbs.db
+AGENTS.override.md

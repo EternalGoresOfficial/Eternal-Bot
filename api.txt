@@ -1,0 +1,46 @@
+# Eternal Gores public API v1
+
+> Build Discord and Telegram bots, stream overlays and statistics sites with the public, read-only Eternal Gores JSON API. No key or login is required.
+
+Base URL https://eternal-gores.com
+
+## Rules
+
+- Use GET with no login, key or cookies. Public v1 returns guest data as JSON and allows CORS from any origin (*). Encode path segments and query values.
+- Allow 120 requests per minute per IP, 2,400 overall. All routes except the index, servers, catalog, daily, popular, home and meta also share a smaller limit of 24 per IP and 1,200 overall. IPv6 addresses share a /64 quota. Shared relays allow 1,200 requests per minute per IP, including up to 600 on the routes with the smaller limit.
+- Spread requests out. Bursts can be limited earlier. On 429 wait for Retry-After (seconds). The server caches most data for up to 30 seconds, player finishes for up to 60 and the map catalog for up to 120. Combined responses expire with their earliest source. Player lists can lag by up to 60 seconds. The server checks profile visibility on every direct profile, card or finishes request. Revalidate no-cache responses with If-None-Match and the previous ETag. A 304 has no body.
+- Timestamps use UTC (ISO 8601 with Z). The daily map changes at Moscow midnight and weeks start on Monday at Moscow midnight. Profile streaks and done_today use 00:00 UTC as the start of each day. Durations ending in _ms are milliseconds.
+- Errors use {"detail":"..."}. 400 or 422 means invalid input, 404 missing or hidden, 429 rate limit, 503 maintenance or temporary overload.
+- v1 is stable. We only add fields and never remove or rename them. Ignore unknown fields.
+
+## Endpoints
+
+- [GET /api/public/v1](https://eternal-gores.com/api/public/v1) — Lists every public v1 path.
+- [GET /api/public/v1/meta](https://eternal-gores.com/api/public/v1/meta) — Server time and SHA-256 ETags for the catalog and first news page, without quotes.
+- [GET /api/public/v1/servers](https://eternal-gores.com/api/public/v1/servers) — Public game addresses, current map, capacity and connected players from the latest snapshot.
+- [GET /api/public/v1/maps/catalog](https://eternal-gores.com/api/public/v1/maps/catalog) — All active, released maps sorted by name. File size in bytes and checksum are optional metadata. No downloads.
+- [GET /api/public/v1/maps/daily](https://eternal-gores.com/api/public/v1/maps/daily) — A new release (new), a rotating pick (daily), or null if no map qualifies.
+- [GET /api/public/v1/maps/popular](https://eternal-gores.com/api/public/v1/maps/popular) — Up to 20 maps ranked by distinct registered finishers this week, excluding banned players.
+- [GET /api/public/v1/maps/{map_id}/top](https://eternal-gores.com/api/public/v1/maps/345/top?mode=solo&page_size=1) — Fastest individual or team times. Team rows include team members. replay_path is a website path or null.
+- [GET /api/public/v1/players/search](https://eternal-gores.com/api/public/v1/players/search?q=Mint&limit=5) — Search by the literal start of a nickname. Hidden IDs are excluded.
+- [GET /api/public/v1/players/{player_id}](https://eternal-gores.com/api/public/v1/players/42) — Card plus difficulty progress, points history, playtime, teammates, streak, public links and up to ten recent finishes. online can be null.
+- [GET /api/public/v1/players/{player_id}/card](https://eternal-gores.com/api/public/v1/players/42/card) — A compact bot response with points, rank, clan, public badges and best achievement.
+- [GET /api/public/v1/players/{player_id}/finishes](https://eternal-gores.com/api/public/v1/players/42/finishes?limit=10&offset=0) — One best time per public map, newest first. Team runs may include teammate IDs. Stop on a short page.
+- [GET /profile/id/{player_id}.json](https://eternal-gores.com/profile/id/42.json) — Separate website export outside v1. Call it from a bot or server. Open CORS and the v1 contract do not apply.
+- [GET /api/public/v1/leaderboards/{kind}](https://eternal-gores.com/api/public/v1/leaderboards/weekly?page_size=5) — Rank by points, epoints or weekly points. Weekly results include week_start and exclusive week_end. maps_completed counts that week for weekly.
+- [GET /api/public/v1/clans/top](https://eternal-gores.com/api/public/v1/clans/top?mode=weekly&page_size=5) — Selected rank and overall rank with both weekly and lifetime totals on every row.
+- [GET /api/public/v1/clans](https://eternal-gores.com/api/public/v1/clans?mode=weekly&limit=10) — All clans with rank, points and members. Search by name or tag, total or weekly ranking.
+- [GET /api/public/v1/clans/{clan_id}](https://eternal-gores.com/api/public/v1/clans/12) — Public card with descriptions in 3 languages, owner, overall and weekly rank, capacity, custom roles, achievements and events.
+- [GET /api/public/v1/clans/by-tag/{tag}](https://eternal-gores.com/api/public/v1/clans/by-tag/EXMPL) — Same card as above, but found by tag (case does not matter). Useful when you only know the in-game tag.
+- [GET /api/public/v1/clans/{clan_id}/members](https://eternal-gores.com/api/public/v1/clans/12/members?sort=points&limit=20) — Members with points, finishes, role, custom roles, join date and links to their profiles.
+- [GET /api/public/v1/clans/{clan_id}/activity](https://eternal-gores.com/api/public/v1/clans/12/activity) — Latest map finishes of clan members made while they were in the clan (up to 30). A team finish may also appear as a personal score for the same player.
+- [GET /api/public/v1/clans/{clan_id}/history](https://eternal-gores.com/api/public/v1/clans/12/history) — Who joined and who left the clan and when, newest first.
+- [GET /api/public/v1/clans/{clan_id}/stats](https://eternal-gores.com/api/public/v1/clans/12/stats) — Totals, average points per member, points of current members this week, points earned for the clan this week/month and top-5 members.
+- [GET /api/public/v1/players/{player_name}/clan](https://eternal-gores.com/api/public/v1/players/MintOwl/clan) — Returns the player’s clan, or null in the clan field if they have none. Hidden or unknown players return 404.
+- [GET /api/public/v1/home](https://eternal-gores.com/api/public/v1/home) — Map of the day or null, up to 30 recent finishes, ten newest maps and three news posts.
+- [GET /api/public/v1/home/feed](https://eternal-gores.com/api/public/v1/home/feed?after_id=804) — Up to 50 events after the cursor, newest first within this batch. Start with the largest feed ID from /home. Save the largest returned ID for the next poll. A team appears once.
+- [GET /api/public/v1/news](https://eternal-gores.com/api/public/v1/news?page=1) — Published posts, newest first, 20 per page. An empty page returns page 1. The feed can be empty.
+
+## Reference
+
+- [Full reference and bot examples](https://eternal-gores.com/developers.md)
