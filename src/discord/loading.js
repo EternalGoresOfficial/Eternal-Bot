@@ -14,6 +14,8 @@ const viewLabels = new Map([
   ['map', 'карту'],
   ['daily', 'карту дня'],
   ['servers', 'серверы'],
+  ['server', 'список игроков'],
+  ['personal', 'ваши результаты'],
 ]);
 
 function originalPayload(message) {

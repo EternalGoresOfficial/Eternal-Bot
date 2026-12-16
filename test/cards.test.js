@@ -48,5 +48,16 @@ test('later leaderboard pages display the real ranks in rows without medals', as
   const later = await cardHtml({ ...model, page: 2 }, noImage);
   assert.match(first, /class="pane winner w1"/);
   assert.match(later, /<span>#7<\/span>/);
+  assert.match(later, /<span>Место<\/span>.*\s+.*<span>Игрок<\/span>/);
   assert.doesNotMatch(later, /class="medal"/);
+});
+
+test('finish table labels the data and numbers replay references by row on every page', async () => {
+  const html = await cardHtml({
+    view: 'finishes', page: 2,
+    items: [{ name: 'Первая карта' }, { name: 'Вторая карта', replay_path: '/demo' }],
+  }, noImage);
+  for (const label of ['Карта', 'Дата', 'Время', 'Место']) assert.ok(html.includes(`<span>${label}</span>`));
+  assert.deepEqual([...html.matchAll(/class="runNumber">(\d+)</g)].map((match) => match[1]), ['1', '2']);
+  assert.doesNotMatch(html, /class="pane run"/);
 });

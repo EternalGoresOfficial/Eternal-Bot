@@ -20,17 +20,19 @@ export function guide(model, esc, icon) {
   </header>
   ${groups}
   <footer class="pane helpFooter">
-    <div><span>Сохраните ник и откройте свой профиль</span>
+    <div><span>Сохраните ник для команд о своём игроке</span>
       <div><code>${esc(model.nicknameExample ?? '/set nickname:RoflikBEST')}</code>${icon('ArrowRight')}<code>/profile</code></div>
+      <small><code>/progress</code> · <code>/finishes</code> · <code>/compare opponent:ник</code></small>
     </div>
     <div><span>Поиск игрока по точному нику или <code>#ID</code></span>
       <div><code>${esc(model.example ?? '/profile player:RoflikBEST')}</code></div>
+      <small>Свой клан <code>/clan info</code> · <code>/clan members</code></small>
     </div>
   </footer>`;
 }
 
 export const guideCss = `
-#card.helpPage{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:9.6cqw 1fr 7.5cqw;background:#171d2d}
+#card.helpPage{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:9.2cqw 1fr 9.3cqw;background:#171d2d}
 #card .helpHeader,#card .helpFooter{grid-column:1/-1}
 #card .helpHeader{
   gap:1.55cqw;padding:0 2cqw;
@@ -59,6 +61,8 @@ export const guideCss = `
 .helpGroup small{font:500 1.23cqw/1.35 Jet,monospace;padding:.13cqw .45cqw;border:1px solid #dfebff45;border-radius:.42cqw;color:#dde7ff;background:#15203966}
 .helpGroup dd{margin:0;color:#e3e7f2;font-size:1.5cqw;font-weight:550;line-height:1.25}
 #card .helpFooter{display:grid;grid-template-columns:1.15fr 1fr;padding:0 1.45cqw;gap:1.3cqw;background:#14203950;font-size:1.49cqw}
+.helpFooter>div>span{color:#e1e9fa}
+.helpFooter small,.helpFooter small code{font-size:1.43cqw;color:#d9e3f7}
 .helpFooter>div{display:grid;gap:.43cqw}
 .helpFooter>div+div{padding-left:1.3cqw;border-left:1px solid #dfeaff36}
 .helpFooter>div>div{display:flex;align-items:center;gap:.55cqw}

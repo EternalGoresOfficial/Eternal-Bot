@@ -183,6 +183,94 @@ test('retains finishes without map metadata but never returns finishes for a hid
   await assert.rejects(service.load({ view: 'finishes', id: 11 }), { status: 404 });
 });
 
+test('loads the selected player’s weekly result from outside the leaderboard page', async () => {
+  const service = createService(async (path, params) => {
+    assert.equal(path, '/leaderboards/weekly');
+    assert.deepEqual(params, { player_id: 11, page: 1, page_size: 1, hide_banned: 1 });
+    return {
+      items: [{ id: 1, rank: 1 }], me: {
+        id: 11, username: 'Player', rank: 234, weekly_points: 0, points: 400, maps_completed: 2,
+      },
+    };
+  });
+  assert.deepEqual(await service.personal({ view: 'points', mode: 'weekly' }, 11), {
+    view: 'points', mode: 'weekly', status: 'found', rank: 234, username: 'Player', points: 0, mapsCompleted: 2,
+  });
+});
+
+test('normalizes map results against the matching mode’s leader and keeps partial errors distinct', async () => {
+  let teamAvailable = true;
+  const service = createService(async (path, { mode, player_id: playerId, page_size: pageSize }) => {
+    assert.equal(path, '/maps/13/top');
+    assert.equal(playerId, 17);
+    assert.equal(pageSize, 1);
+    if (mode === 'team') {
+      if (!teamAvailable) throw Object.assign(new Error(), { status: 503 });
+      return { items: [{ rank: 1, id: null, time_ms: 100, team: [{ id: 5 }] }] };
+    }
+    return {
+      items: [{ id: 3, rank: 1, time_ms: 113 }],
+      me: { id: 17, rank: 9, time_ms: 120, strict_solo: false, replay_path: '/replay/example', username: 'Player' },
+    };
+  });
+  const state = { view: 'daily', mapId: 13 };
+  const full = await service.personal(state, 17);
+  assert.deepEqual(full.solo, {
+    status: 'found', rank: 9, timeMs: 120, leaderTimeMs: 113, deltaMs: 7,
+    strictSolo: false, replayPath: '/replay/example', username: 'Player',
+  });
+  assert.equal(full.team.status, 'none');
+  teamAvailable = false;
+  assert.equal((await service.personal(state, 17)).team.status, 'unknown');
+});
+
+test('identifies clan membership and uses only one bounded roster page for rank', async () => {
+  let tied = false;
+  const service = createService(async (path, params) => {
+    if (path === '/players/11/card') return { username: 'Player', clan: { id: 16, tag: 'Clan' } };
+    if (path === '/clans/16') return { clan: { name: 'Clan', tag: 'Clan', weekly_rank: 34, weekly_points: 14 } };
+    assert.equal(path, '/clans/16/members');
+    assert.deepEqual(params, { sort: 'points', limit: 25, offset: 0 });
+    return { items: [{ id: 1, points: 200 }, { id: 11, points: 150, total_finishes: 12 }, { points: tied ? 150 : 20 }] };
+  });
+  assert.equal(await service.playerClanId(11), 16);
+  assert.deepEqual(await service.personal({ view: 'clan', id: 12 }, 11), {
+    view: 'clan', username: 'Player', isMember: false,
+  });
+  const state = { view: 'clans', mode: 'weekly' };
+  const result = await service.personal(state, 11);
+  assert.equal(result.isMember, true);
+  assert.deepEqual(result.clan, { id: 16, name: 'Clan', tag: 'Clan', mode: 'weekly', rank: 34, points: 14 });
+  assert.deepEqual(result.member, { rank: 2, points: 150, finishes: 12, mapsCompleted: undefined });
+  tied = true;
+  assert.equal((await service.personal(state, 11)).member.rank, undefined);
+});
+
+test('selects a game server by an opaque ID and reads the latest public client snapshot', async () => {
+  const address = 'tw-0.7+udp://192.0.2.3:8303';
+  const info = {
+    name: 'Test server', map: { name: 'Example' }, max_players: 64,
+    clients: [{ name: 'Old name', is_player: true }, { name: 'Spectator', is_player: false }],
+  };
+  let servers = [{ addresses: [address], location: 'eu:de', info }];
+  const service = createService(async (path) => path === '/servers' ? { servers } : [
+    { id: 8, name: 'Example', thumb_url: '/example.webp' },
+  ]);
+  const list = await service.load({ view: 'servers' });
+  const { serverId } = list.items[0];
+  assert.match(serverId, /^[\w-]{20}$/);
+  info.clients[0].name = 'New name';
+  const state = { view: 'server', serverId };
+  const result = await service.load(state);
+  assert.deepEqual(result.items, [{ name: 'New name' }]);
+  assert.equal(result.server.spectators, 1);
+  assert.equal(result.server.online, 1);
+  assert.equal(result.mapId, 8);
+  assert.doesNotMatch(JSON.stringify({ list, result }), /192\.0\.2\.3/);
+  servers = [];
+  await assert.rejects(service.load(state), { status: 404 });
+});
+
 test('reports an empty day and a missing explicit clan at load time', async () => {
   const service = createService(async (path) => {
     if (path === '/maps/daily') return { date: '2026-12-16', map: null };

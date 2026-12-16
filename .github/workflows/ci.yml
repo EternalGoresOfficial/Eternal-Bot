@@ -47,4 +47,6 @@ jobs:
             --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 \
             --memory 768m --pids-limit 192 --cap-drop ALL --security-opt no-new-privileges:true \
             -v "$PWD/scripts:/app/scripts:ro" \
+            -v "$PWD/docs/mockups:/app/fixtures:ro" \
+            -e CARD_FIXTURES=/app/fixtures \
             "eternal-bot:${GITHUB_SHA}" node scripts/check-cards.js

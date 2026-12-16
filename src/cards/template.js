@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as art from './profile-art.js';
 import { guide, guideCss } from './guide.js';
+import { presentationCss } from './presentation.js';
 
 const read = (file) => readFileSync(new URL(`../../docs/mockups/${file}`, import.meta.url), 'utf8');
 const icons = JSON.parse(read('assets/icons.json'));
@@ -65,15 +66,16 @@ async function profile(p, load, solo) {
     <div class="portrait">${portrait}${supporter ? `<i title="Supporter">${icon('Star')}</i>` : ''}</div>
     <div class="nickname">${esc(p.username)}</div>
     <div class="status ${p.online == null ? 'unknown' : p.online ? 'online' : ''}"><i></i>${status}</div>
-    <div class="wallet"><div><i>${icon('Star')}</i><span>Очки<b>${num(p.points)}</b></span></div>
-    <div><i>${icon('Gem')}</i><span>EPoints<b>${num(p.epoints)}</b></span></div></div>
+    <div class="wallet"><div><span>Очки</span><b>${num(p.points)}</b></div>
+    <div><span>EPoints</span><b>${num(p.epoints)}</b></div></div>
   </div>
-  <div class="pane tall rank"><div class="caption">Рейтинг</div>${art.rank}<b>${rank(p.rank)}</b></div>
-  <div class="pane tall maps"><div class="caption">Пройдено карт</div>${art.maps}<b>${num(p.maps_completed)}</b></div>
+  <div class="pane tall rank">${art.rank}<b>${rank(p.rank)}</b><div class="caption">Общий рейтинг</div></div>
+  <div class="pane tall maps">${art.maps}<b>${num(p.maps_completed)}</b><div class="caption">Пройдено карт</div></div>
   ${clan ? `<div class="pane lane clan"><div><div class="caption">Клан</div><b>${esc(clan.tag ?? clan.name)}</b></div><div class="clan-logo">${emblem}</div></div>` : ''}
   <div class="pane lane best"><div><div class="caption">Лучший финиш</div><b>${esc(mapName(best))}</b><div class="sub">${time(best?.time_ms)} <em>·</em> ${rank(best?.rank)}</div></div><i>${art.best}</i></div>
   <div class="pane lane hours"><i>${icon('Clock')}</i><div><div class="caption">Время в игре</div><b>${duration(playtime(p))}</b></div></div>
-  <div class="pane lane last"><i>${icon('Flag')}</i><div><div class="caption">Последний финиш</div><b>${esc(mapName(recent))}</b><div class="sub">${time(recent?.time_ms)}</div></div></div>
+  <div class="pane lane last"><i>${icon('Flag')}</i><div><div class="caption">Последний финиш</div><b>${esc(mapName(recent) ?? 'Нет финишей')}</b>
+    ${recent ? `<div class="sub">${time(recent.time_ms)}${recent.rank > 0 ? ` · ${rank(recent.rank)}` : ''}</div>` : ''}</div></div>
   <div class="pane progress"><div class="capLine"><div class="caption">Прогресс</div>${icon('ChartNoAxesColumn')}</div>
   ${levels.map((entry) => `<div class="level">${esc(entry.difficulty)}<span>${num(entry.completed)} <small>/ ${num(entry.total)}</small></span></div><div class="track"><div style="width:${percent(entry.completed, entry.total)}%"></div></div>`).join('') || '<span class="muted">Нет данных</span>'}</div>`, banner(p));
 }
@@ -121,14 +123,16 @@ async function compare(one, two, load) {
 }
 
 async function finishes(p, items, load) {
-  const rows = await Promise.all(items.slice(0, 4).map(async (entry) =>
-    `<div class="pane run">${await photo(load, thumb(entry), 'thumb', entry.name)}
+  const rows = await Promise.all(items.slice(0, 4).map(async (entry, index) =>
+    `<div class="run"><span class="runNumber">${index + 1}</span>
+     <div class="runMap">${await photo(load, thumb(entry), 'thumb', entry.name)}
      <div class="runName"><strong>${esc(mapName(entry))}</strong>
-     <small>${esc(entry.difficulty)} · ${entry.team ? 'Команда' : 'Личный'}</small></div>
+     <small>${esc(entry.difficulty)} · ${entry.team ? 'Команда' : 'Личный'}</small></div></div>
      <span class="date">${date(entry.finished_at)}</span><strong class="mono">${time(entry.time_ms)}</strong>
-     <div class="ranktag">${rank(entry.rank)}</div>${icon('ChevronRight')}</div>`));
+     <div class="ranktag">${rank(entry.rank)}</div></div>`));
   return screen('finishPage', head('Flag', 'Финиши по картам', await playerName(p, load)) +
-    (rows.join('') || empty('Нет финишей')), banner(p));
+    (rows.length ? `<div class="pane runList"><div class="run runLabels"><span>№</span><span>Карта</span>
+     <span>Дата</span><span>Время</span><span>Место</span></div>${rows.join('')}</div>` : empty('Нет финишей')), banner(p));
 }
 
 const modes = { points: 'Очки', epoints: 'EPoints', weekly: 'За неделю', total: 'Общий зачёт' };
@@ -151,7 +155,9 @@ async function leaderboard(model, items, load) {
     <strong>${esc(name(entry))}</strong><span>${esc(isClan ? entry.tag : entry.clan?.tag ?? entry.clan_tag)}</span>
     <span>${num(isClan ? entry.members : entry.maps_completed)} ${icon(isClan ? 'Users' : 'Flag')}</span>
     <strong>${num(entry.points)}</strong></div>`).join('');
-  const lower = rows ? `<div class="pane lower">${rows}</div>` : '';
+  const lower = rows ? `<div class="pane lower"><div class="rankLabels"><span>Место</span>
+    <span>${isClan ? 'Клан' : 'Игрок'}</span><span>${isClan ? 'Тег' : 'Клан'}</span>
+    <span>${isClan ? 'Участники' : 'Карты'}</span><span>${model.mode === 'epoints' ? 'EPoints' : 'Очки'}</span></div>${rows}</div>` : '';
   return screen(`topPage${winners.length ? '' : ' tableOnly'}`,
     head('Trophy', isClan ? 'Топ кланов' : 'Топ игроков', label) + podium.join('') + lower +
     (items.length ? '' : empty('Нет участников')), model.background, 'podium');
@@ -347,7 +353,7 @@ export async function cardHtml(model, image) {
   return `<!doctype html><html lang="ru"><head><meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
-  <title>Eternal Gores</title><style>${encodedFonts}${pageCss}${styles}${cardCss}${model.view === 'help' ? guideCss : ''}</style></head>
+  <title>Eternal Gores</title><style>${encodedFonts}${pageCss}${styles}${cardCss}${presentationCss}${model.view === 'help' ? guideCss : ''}</style></head>
   <body><main><div id="preview"><div id="card" class="${view.css}">
   <canvas id="optics" aria-hidden="true"></canvas>${art.defs}${view.body}</div></div></main>
   <script>const assets = ${JSON.stringify(assets)}; const key = ${JSON.stringify(key)}; const mode = ${JSON.stringify(view.mode)};

@@ -4,7 +4,7 @@ const command = (name, description) => new SlashCommandBuilder().setName(name).s
 const query = (builder, name, description, { autocomplete = false, required = true } = {}) => builder.addStringOption(option =>
   option.setName(name).setDescription(description).setRequired(required).setMaxLength(100).setAutocomplete(autocomplete));
 const player = (builder, options) => query(builder, 'player', 'Точный ник или ID в формате #123.', options);
-const clan = builder => query(builder, 'clan', 'Название, тег или ID в формате #123.');
+const clan = builder => query(builder, 'clan', 'Название, тег или ID. По умолчанию используется ваш клан.', { required: false });
 
 function topMode(builder, players) {
   const choices = [{ name: 'За всё время', value: players ? 'points' : 'total' }, { name: 'За неделю', value: 'weekly' }];
@@ -17,9 +17,9 @@ export const commands = [
   query(command('set', 'Сохранить игровой ник или открыть настройки ника.'), 'nickname', 'Точный игровой ник или ID в формате #123.', { required: false }),
   player(command('profile', 'Показать профиль игрока. Без параметра используется сохранённый ник.'), { required: false }),
   player(command('player', 'Показать профиль игрока. Без параметра используется сохранённый ник.'), { required: false }),
-  player(command('progress', 'Показать прогресс игрока по сложностям.')),
-  player(command('finishes', 'Показать финиши игрока.')),
-  query(player(command('compare', 'Сравнить двух игроков.')), 'opponent', 'Ник или ID второго игрока.'),
+  player(command('progress', 'Показать прогресс игрока по сложностям.'), { required: false }),
+  player(command('finishes', 'Показать финиши игрока.'), { required: false }),
+  player(query(command('compare', 'Сравнить игроков. Без параметра player используется сохранённый ник.'), 'opponent', 'Точный ник или ID соперника.'), { required: false }),
   command('clan', 'Показать информацию о клане.')
     .addSubcommand(sub => clan(sub.setName('info').setDescription('Показать карточку клана.')))
     .addSubcommand(sub => clan(sub.setName('members').setDescription('Показать состав клана.'))),
@@ -81,5 +81,6 @@ export const help = [
   '**Команды Eternal Gores**',
   ...guide.commands.map(({ usage, description }) => `\`${usage}\` — ${description}`),
   `Сохраните ник командой \`${guide.nicknameExample}\`, затем вызывайте \`/profile\` без параметров. Команда \`/set\` без параметров открывает настройки ника.`,
+  'Сохранённый профиль также используется в `/progress`, `/finishes` и `/compare opponent:ник`. Команды `/clan info` и `/clan members` без параметров открывают ваш клан.',
   `Другого игрока можно найти по точному нику (\`${guide.example}\`) или по ID с префиксом \`#\` (\`/profile player:#11\`).`,
 ].join('\n');

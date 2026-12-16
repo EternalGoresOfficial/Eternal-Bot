@@ -55,6 +55,185 @@ const component = (event, action) => componentData(event, action)?.custom_id;
 
 const bodyText = payload => payload.content ?? children(payload).map(row => row.content).filter(Boolean).join('\n');
 const contents = event => bodyText(event.calls.at(-1)[1]);
+const click = (event, id, owner = 'author') => {
+  const customId = component(event, id);
+  assert.ok(customId, id);
+  return interaction('button', { customId, owner });
+};
+
+await test('saved defaults cover progress, finishes, comparison and clan commands', async () => {
+  const preferences = new Map([['author', 8]]);
+  const { handle, states } = setup({ playerClanId: async id => id === 8 ? 12 : undefined }, { preferences });
+  for (const view of ['progress', 'finishes']) {
+    await handle(command(view));
+    assert.equal(states.at(-1).id, 8);
+    await handle(command(view, { player: 'two' }));
+    assert.equal(states.at(-1).id, 2);
+  }
+  await handle(command('compare', { opponent: 'two' }));
+  assert.deepEqual(states.at(-1), { view: 'compare', page: 1, id: 8, otherId: 2 });
+  for (const subcommand of ['info', 'members']) {
+    await handle(command('clan', { subcommand }));
+    assert.equal(states.at(-1).id, 12);
+    assert.equal(states.at(-1).playerId, undefined);
+    await handle(command('clan', { subcommand, clan: 'two' }));
+    assert.equal(states.at(-1).id, 2);
+  }
+  preferences.set('author', 9);
+  const noClan = command('clan', { subcommand: 'info' });
+  await handle(noClan);
+  assert.match(contents(noClan), /нет клана/);
+});
+
+await test('a spectator can compare privately and browse without consuming the shared card', async () => {
+  const preferences = new Map([['author', 1], ['viewer', 2]]);
+  const { handle, states } = setup({}, { preferences });
+  const source = command('profile');
+  await handle(source);
+  const own = click(source, 'compare-me');
+  await handle(own);
+  assert.match(contents(own), /ваш сохранённый профиль/);
+  const other = click(source, 'compare-me', 'viewer');
+  await handle(other);
+  assert.deepEqual(other.calls[0], ['defer', { flags: MessageFlags.Ephemeral }]);
+  assert.deepEqual(states.at(-1), { view: 'compare', page: 1, id: 1, otherId: 2 });
+  const back = click(other, 'back', 'viewer');
+  await handle(back);
+  assert.equal(back.calls[0][0], 'update');
+  assert.equal(states.at(-1).id, 1);
+  const stranger = click(source, 'progress', 'third');
+  await handle(stranger);
+  assert.equal(stranger.calls[0][1].flags, MessageFlags.Ephemeral);
+  const noProfile = click(source, 'compare-me', 'third');
+  await handle(noProfile);
+  assert.match(contents(noProfile), /\/set/);
+  const normal = click(source, 'finishes');
+  await handle(normal);
+  assert.equal(normal.calls[0][0], 'update');
+  assert.equal(states.at(-1).view, 'finishes');
+});
+
+await test('the viewer personal result follows the selected ranking and does not leak to the author', async () => {
+  const preferences = new Map([['author', 1], ['viewer', 5]]);
+  const { handle } = setup({ personal: async (state, playerId) => {
+    assert.equal(state.mode, 'weekly');
+    return { view: 'points', mode: state.mode, status: 'found', rank: playerId + 50, points: 2, mapsCompleted: 1 };
+  } }, { preferences });
+  const source = command('top', { subcommand: 'players', mode: 'weekly' });
+  await handle(source);
+  for (const [owner, rank] of [['viewer', 55], ['author', 51]]) {
+    const event = click(source, 'personal', owner);
+    await handle(event);
+    assert.deepEqual(event.calls[0], ['defer', { flags: MessageFlags.Ephemeral }]);
+    assert.match(contents(event), new RegExp('#' + rank));
+    const refresh = click(event, 'refresh', owner);
+    await handle(refresh);
+    const back = click(refresh, 'back', owner);
+    await handle(back);
+    assert.match(contents(back), /Топ игроков/);
+  }
+});
+
+await test('map personal result keeps the original daily ID, partial errors and safe replay links', async () => {
+  const { handle } = setup({ personal: async state => {
+    assert.equal(state.mapId, 10);
+    return { view: 'daily', mapId: 10, solo: { status: 'found', timeMs: 64321, rank: 7, deltaMs: 1111,
+      replayPath: '/replay/1/10/64321' }, team: { status: 'unknown' } };
+  } }, { preferences: new Map([['author', 1]]) });
+  const daily = command('daily');
+  await handle(daily);
+  const result = click(daily, 'personal');
+  await handle(result);
+  assert.match(contents(result), /1:04\.321.*\+0:01\.111/);
+  assert.match(contents(result), /временно недоступны/);
+  assert.ok(controls(result.calls.at(-1)[1]).some(entry => entry.url?.endsWith('/replay/1/10/64321')));
+});
+
+await test('personal clan summary opens the saved clan with a usable return path', async () => {
+  const { handle, states } = setup({ personal: async () => ({ view: 'clans', clan: {
+    id: 17, name: 'Leaf', rank: 3, mode: 'weekly', points: 10,
+  }, member: { points: 21, finishes: 3 } }) }, { preferences: new Map([['author', 1]]) });
+  const top = command('top', { subcommand: 'clans' });
+  await handle(top);
+  const personal = click(top, 'personal');
+  await handle(personal);
+  assert.match(contents(personal), /Leaf/);
+  const clan = click(personal, 'clan');
+  await handle(clan);
+  assert.equal(states.at(-1).id, 17);
+  const back = click(clan, 'back');
+  await handle(back);
+  assert.match(contents(back), /Leaf/);
+});
+
+await test('help searches use modals and return to the menu, with private binding settings', async () => {
+  const preferences = new Map();
+  const { handle, states } = setup({
+    resolve: async (kind, query) => [{ id: 2, name: query }],
+    getPlayer: async () => ({ id: 2, username: 'Two' }),
+  }, { preferences });
+  let menu = command('help');
+  await handle(menu);
+  for (const [kind, view] of [['player', 'profile'], ['map', 'map'], ['clan', 'clan']]) {
+    const button = click(menu, 'find-' + kind);
+    await handle(button);
+    assert.equal(button.calls[0][0], 'modal');
+    const modal = interaction('modal', { customId: button.customId, fields: { getTextInputValue: () => 'two' } });
+    await handle(modal);
+    assert.equal(states.at(-1).id, 2);
+    assert.equal(states.at(-1).view, view);
+    menu = click(modal, 'back');
+    await handle(menu);
+  }
+  const settings = click(menu, 'settings');
+  await handle(settings);
+  const panel = settings.calls[0][1];
+  assert.equal(panel.flags, MessageFlags.Ephemeral);
+  const customId = panel.components[0].toJSON().components[0].custom_id;
+  const bind = interaction('button', { customId });
+  await handle(bind);
+  assert.equal(bind.calls[0][0], 'modal');
+  await handle(interaction('modal', { customId, fields: { getTextInputValue: () => 'Two' } }));
+  assert.equal(preferences.get('author'), 2);
+  const mine = click(menu, 'mine');
+  await handle(mine);
+  assert.equal(mine.calls[0][1].flags, MessageFlags.Ephemeral);
+  assert.equal(states.at(-1).id, 2);
+});
+
+await test('server list opens a paginated roster, restores page after a map visit and keeps names safe', async () => {
+  const { handle } = setup({ load: async state => {
+    if (state.view === 'servers') return { ...state, items: [{ serverId: 'opaque', name: 'East', map: 'A' }] };
+    if (state.view === 'server') {
+      assert.equal(state.serverId, 'opaque');
+      return { server: { name: 'East', location: 'eu:ru', online: 17, spectators: 2, max_players: 64, map: 'A' },
+        mapId: 3, items: Array.from({ length: 17 }, (_, i) => ({ name: '@everyone ' + i })) };
+    }
+    return { ...state, map: { name: 'A', id: state.id } };
+  } });
+  const source = command('servers');
+  await handle(source);
+  const server = interaction('select', { customId: component(source, 'select'), values: ['0'] });
+  await handle(server);
+  assert.doesNotMatch(contents(server), /@everyone/);
+  const next = click(server, 'next');
+  await handle(next);
+  assert.match(contents(next), /Страница 2 из 2/);
+  const map = click(next, 'map');
+  await handle(map);
+  const back = click(map, 'back');
+  await handle(back);
+  assert.match(contents(back), /Страница 2 из 2/);
+});
+
+await test('selecting an ambiguous second player keeps the previously resolved first player', async () => {
+  const { handle, states } = setup({ resolve: async (kind, q) => q === 'first'
+    ? [{ id: 5, name: 'First' }] : [{ id: 6, name: 'Next1' }, { id: 7, name: 'Next2' }] });
+  const source = command('compare', { player: 'first', opponent: 'Next' });
+  await handle(source);
+  await handle(interaction('select', { customId: component(source, 'select'), values: ['1'] }));
+  assert.deepEqual(states.at(-1), { view: 'compare', page: 1, id: 5, otherId: 7 });
+});
 
 await test('saved profiles are private to the caller and explicit profile queries take priority', async () => {
   const preferences = new Map();
@@ -319,7 +498,7 @@ await test('paginates finishes, opens a map and restores the same page', async (
   const page2 = interaction('button', { customId: component(event, 'next') });
   await handle(page2);
   assert.match(contents(page2), /Страница 2/);
-  assert.equal(componentData(page2, 'select').placeholder, 'Открыть карту из списка');
+  assert.equal(componentData(page2, 'select').placeholder, 'Открыть карту');
   const map = interaction('select', { customId: component(page2, 'select'), values: ['0'] });
   await handle(map);
   assert.match(contents(map), /Карта · Map/);

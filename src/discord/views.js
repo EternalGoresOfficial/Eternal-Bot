@@ -51,7 +51,7 @@ export function fallback(model, state) {
     case 'compare':
       return `**Сравнение игроков**\n**${name(player)}**\n${score(player)}\n**${name(other)}**\n${score(other)}`;
     case 'finishes':
-      return `**Финиши · ${name(player)}** · ${page(model)}\n${rows(items, item => `${item.name ? name(item) : `Карта #${item.map_id}`} · ${safe(item.difficulty)} · ${item.team ? 'Команда' : 'Личный'} · ${time(item.time_ms)} · ${rank(item.rank)} · ${date(item.finished_at)}`, 'У игрока пока нет финишей.')}`;
+      return `**Финиши · ${name(player)}** · ${page(model)}\n${rows(items, (item, index) => `${index + 1}. ${item.name ? name(item) : `Карта #${item.map_id}`} · ${safe(item.difficulty)} · ${item.team ? 'Команда' : 'Личный'} · ${time(item.time_ms)} · ${rank(item.rank)} · ${date(item.finished_at)}`, 'У игрока пока нет финишей.')}`;
     case 'points':
     case 'clans':
       return `${heading(model, state)}\n${rows(items, item => `${rank(item.rank)} · ${name(item)} · ${number(item.points)}`, 'В рейтинге пока нет записей.')}`;
@@ -77,72 +77,108 @@ function layout(model, state, previous) {
   const profile = toProfile(player?.id ?? state.id);
   const progress = contextButton('progress', 'Прогресс', '📈');
   const finishes = contextButton('finishes', 'Финиши', '🏁');
-  const compare = contextButton('compare-modal', 'Сравнить', '⚔️', true);
+  const compare = contextButton('compare-modal', 'Сравнить', '⚔️');
+  const mine = contextButton('mine', 'Мой профиль', '👤');
+  const personal = label => contextButton('personal', label, '👤', true);
   const clanButton = player?.clan && contextButton('clan', 'Клан', '🛡️');
   const onSite = player && profileLink(player.id ?? state.id);
   const pages = [
     (model.page ?? 1) > 1 && contextButton('previous', 'Предыдущие', '◀️'),
-    model.hasNext && contextButton('next', state.view === 'finishes' ? 'Ещё 4' : 'Далее', '▶️', true),
+    model.hasNext && contextButton('next', 'Далее', '▶️'),
   ];
   switch (state.view) {
     case 'help': return [[
+      mine,
+      contextButton('find-player', 'Найти игрока', '🔎'),
+      contextButton('find-clan', 'Найти клан', '🛡️'),
+    ], [
       contextButton('daily', 'Карта дня', '☀️'),
+      contextButton('find-map', 'Поиск карты', '🗺️'),
       contextButton('points', 'Топ игроков', '🏆'),
       contextButton('servers', 'Серверы', '📡'),
-    ], []];
-    case 'profile': return [[progress, compare, finishes, clanButton], [], [onSite]];
-    case 'progress': return [[profile, finishes, compare, clanButton], [], [onSite]];
+    ], [
+      contextButton('settings', 'Настройки', '⚙️'),
+      link('/', 'На сайте'),
+    ]];
+    case 'profile': return [[progress, finishes, clanButton],
+      [contextButton('compare-me', 'Сравнить со мной', '⚔️', true), compare], [onSite]];
+    case 'progress': return [[profile, finishes, compare, clanButton], [onSite]];
     case 'compare': return [[contextButton('profile', player.username, '👤'),
       contextButton('other-profile', other.username, '👤')], [onSite]];
     case 'finishes': {
       const replays = items.slice(0, 4)
-        .map(item => item.replay_path && link(item.replay_path, `Реплей ${item.name ?? `карты #${item.map_id}`}`, '🎬'));
-      return [[profile], replays, pages, [onSite]];
+        .map((item, index) => item.replay_path && link(item.replay_path, `Реплей ${index + 1}`, '🎬'));
+      return [[profile], [...replays, ...pages], [onSite]];
     }
     case 'points':
     case 'clans': {
       const isPlayers = state.view === 'points';
-      return [[isPlayers ? contextButton('clans', 'Топ кланов', '🛡️') : contextButton('points', 'Топ игроков', '🏆')],
-        [contextButton('mode', modeActions[nextMode(state)], '📊')], pages,
+      return [[isPlayers ? contextButton('clans', 'Топ кланов', '🛡️') : contextButton('points', 'Топ игроков', '🏆'),
+        personal(isPlayers ? 'Моё место' : 'Мой клан')],
+        [pages[0], contextButton('mode', modeActions[nextMode(state)], '📊'), pages[1]],
         [link(isPlayers ? `/leaderboard?tab=${state.mode}` : `/clans?mode=${state.mode}`, 'На сайте')]];
     }
     case 'map':
     case 'daily': {
       const id = map.id ?? state.id;
       return [[state.view === 'map' ? contextButton('daily', 'Карта дня', '☀️', true) : contextButton('map', 'Карточка карты', '🗺️', true),
-        state.playerId && finishes], [], [mapLink(id), link(`/leaderboard?map_id=${encodeURIComponent(id)}`, 'Рекорды', '🏆')]];
+        state.playerId && finishes, personal('Мой результат'), link(`/leaderboard?map_id=${encodeURIComponent(id)}`, 'Рекорды', '🏆')],
+      [mapLink(id)]];
     }
     case 'clan':
     case 'members': {
       const isClan = state.view === 'clan';
       return [[isClan ? contextButton('members', 'Состав', '👥', true) : contextButton('clan', 'Клан', '🛡️'),
         contextButton('clans', 'Топ кланов', '🏆'),
-        state.playerId ? toProfile(state.playerId) : toProfile(ownerId(model), 'Профиль владельца')],
-      isClan ? [] : [contextButton('sort', `Сортировать ${sortNames[nextSort(state)].toLowerCase()}`, '↕️')],
-      isClan ? [] : pages,
+        state.playerId ? toProfile(state.playerId) : toProfile(ownerId(model), 'Профиль владельца'),
+        personal('Мой вклад')],
+      isClan ? [] : [pages[0], contextButton('sort', `Сортировать ${sortNames[nextSort(state)].toLowerCase()}`, '↕️'), pages[1]],
       [clanLink(clan.id ?? state.id)]];
     }
-    case 'servers': return [[], pages, [link('/game-servers', 'На сайте')]];
+    case 'servers': return [[mine], pages, [link('/game-servers', 'На сайте')]];
   }
 }
 
 export function navigation(model, state, previous, prefix) {
   const items = layout(model, state, previous);
-  if (previous) items.at(-1).unshift(contextButton('back', 'Назад', '↩️'));
-  const groups = items.map(group => buttonRows(group, prefix));
+  const footer = items.at(-1);
+  footer.unshift(
+    previous && contextButton('back', 'Назад', '↩️'),
+    state.view !== 'help' && contextButton('refresh', 'Обновить', '🔄'),
+    state.view !== 'help' && contextButton('help', 'Меню', '🧭'),
+  );
+  const bottom = buttonRows(footer, prefix);
+  const groups = items.slice(0, -1).map(group => buttonRows(group, prefix));
   const actions = new Set(items.flat().filter(item => item?.id).map(item => item.id));
   const menu = shortcuts(model, state);
   if (menu.length) {
-    const placeholder = state.view === 'finishes' ? 'Открыть карту из списка'
-      : state.view === 'clans' ? 'Открыть клан из списка' : 'Открыть профиль игрока';
-    groups[0].push(selectionRow(menu, prefix, placeholder));
+    const placeholder = ['profile', 'finishes'].includes(state.view) ? 'Открыть карту'
+      : state.view === 'clans' ? 'Открыть клан' : state.view === 'servers' ? 'Открыть сервер' : 'Открыть профиль игрока';
+    groups.splice(1, 0, [selectionRow(menu, prefix, placeholder)]);
     actions.add('select');
   }
-  return { groups, actions, menu };
+  return { groups: [...groups, bottom], actions, menu };
 }
 
 export function shortcuts(model, state) {
+  if (state.view === 'profile') {
+    const { player } = model;
+    const latest = (player?.recent_activity ?? player?.recent_finishes)?.[0];
+    const best = player?.top_achievement;
+    const sameMap = latest?.map_id === best?.map_id;
+    const entries = sameMap
+      ? [[latest, 'Последняя и лучшая карта']]
+      : [[latest, 'Последняя карта'], [best, 'Лучшая карта']];
+    return entries.flatMap(([entry, label]) => {
+      if (!Number.isInteger(entry?.map_id) || entry.map_id <= 0) return [];
+      const description = entry.map_name || entry.name || (sameMap ? best?.map_name || best?.name : undefined);
+      return [{ label, description, state: { view: 'map', id: entry.map_id, playerId: state.id } }];
+    });
+  }
   return (model.items ?? []).flatMap(item => {
+    if (state.view === 'servers' && item.serverId != null) {
+      return [{ label: item.name ?? item.map, description: item.map, state: { view: 'server', serverId: item.serverId } }];
+    }
     if (state.view === 'finishes' && item.map_id) return [{ label: item.name ?? `Карта #${item.map_id}`, state: { view: 'map', id: item.map_id, playerId: state.id } }];
     if (state.view === 'clans' && item.id) return [{ label: item.name, state: { view: 'clan', id: item.id } }];
     if (['clan', 'members', 'points'].includes(state.view) && item.username) {

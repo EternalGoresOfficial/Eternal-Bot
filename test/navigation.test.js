@@ -1,79 +1,79 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ButtonStyle, ComponentType } from 'discord.js';
+import { cardPayload } from '../src/discord/container.js';
 import { navigation } from '../src/discord/views.js';
 
-const prefix = 'card';
-const player = { id: 1, username: 'Первый игрок', clan: { id: 3 } };
-const other = { id: 2, username: 'Второй игрок' };
-const clan = { id: 3, name: 'Клан' };
-const map = { id: 4, name: 'Карта' };
-const model = { player, other, clan, map, page: 2, hasNext: true };
-const previous = { view: 'points', mode: 'points' };
+const renders = {
+  player: { id: 1, username: 'Player', clan: { id: 3 }, recent_activity: [{ map_id: 8 }], top_achievement: { map_id: 9 } },
+  other: { id: 2, username: 'Other' },
+  clan: { id: 3 }, map: { id: 4 }, page: 2, hasNext: true,
+  items: Array.from({ length: 4 }, (_, index) => ({
+    id: index + 10, username: `Player ${index}`, name: `Map ${index}`, map_id: index + 20,
+    replay_path: `/replays/${index}`, serverId: `server ${index}`, map: `Map ${index}`,
+    address: '192.0.2.1:8303',
+  })),
+};
+const navigate = (view, previous = { view: 'help' }, model = renders) =>
+  navigation(model, { view, id: 1, mode: 'points', sort: 'points' }, previous, 'eternal:card');
+const rows = container => container.components.flatMap(component => component.components ?? []);
 
-function render(model, state, previous) {
-  const { groups, actions, menu } = navigation(model, state, previous, prefix);
-  const rows = groups.filter(group => group.length).map(group => group.map(row => row.toJSON().components));
-  assert.ok(rows.flat(1).length <= 5);
-  for (const row of rows.flat(1)) {
-    assert.ok(row.length <= 5);
-    if (row.some(component => component.type === ComponentType.StringSelect)) assert.equal(row.length, 1);
-  }
-  assert.deepEqual(actions, new Set(rows.flat(2).flatMap(component => {
-    if (!component.custom_id) return [];
-    assert.ok(component.custom_id.startsWith(`${prefix}:`));
-    return [component.custom_id.slice(prefix.length + 1)];
-  })));
-  const layout = rows.map(group => group.map(row => row.map(component => component.custom_id?.slice(prefix.length + 1) ?? component.label)));
-  return { rows, layout, menu };
-}
-
-const finishes = Array.from({ length: 4 }, (_, index) => ({
-  map_id: index + 10,
-  name: `Карта ${index + 1}`,
-  replay_path: `/replays/${index + 1}`,
-}));
-
-const cases = [
-  [{ view: 'profile', id: 1 }, [], [[['progress', 'compare-modal', 'finishes', 'clan']]]],
-  [{ view: 'progress', id: 1 }, [], [[['profile', 'finishes', 'compare-modal', 'clan']]]],
-  [{ view: 'compare', id: 1, otherId: 2 }, [], [[['profile', 'other-profile']]]],
-  [{ view: 'finishes', id: 1 }, finishes, [[['profile'], ['select']],
-    [['Реплей Карта 1', 'Реплей Карта 2', 'Реплей Карта 3', 'Реплей Карта 4']], [['previous', 'next']]]],
-  [{ view: 'points', mode: 'points' }, [player], [[['clans'], ['select']], [['mode']], [['previous', 'next']]]],
-  [{ view: 'clans', mode: 'total' }, [clan], [[['points'], ['select']], [['mode']], [['previous', 'next']]]],
-  [{ view: 'map', id: 4, playerId: 1 }, [], [[['daily', 'finishes']]], ['Превью карты', 'Рекорды']],
-  [{ view: 'daily' }, [], [[['map']]], ['Превью карты', 'Рекорды']],
-  [{ view: 'clan', id: 3 }, [{ ...player, role: 'owner' }], [[['members', 'clans', 'profile'], ['select']]]],
-  [{ view: 'members', id: 3, sort: 'points', playerId: 1 }, [player], [[['clan', 'clans', 'profile'], ['select']],
-    [['sort']], [['previous', 'next']]]],
-  [{ view: 'servers' }, [], [[['previous', 'next']]]],
-];
-
-for (const [state, items, groups, links = ['На сайте']] of cases) {
-  test(`layouts for ${state.view} keep the footer last with and without history`, () => {
-    for (const back of [false, previous]) {
-      const { layout, rows, menu } = render({ ...model, items }, state, back);
-      assert.deepEqual(layout, [...groups, [[...(back ? ['back'] : []), ...links]]]);
-      const footerLinks = rows.at(-1)[0].filter(component => component.style === ButtonStyle.Link);
-      assert.equal(footerLinks.length, links.length);
-      assert.ok(footerLinks.every(component => new URL(component.url).origin === 'https://eternal-gores.com'));
-      assert.equal(menu.length, items.length);
+test('all card layouts retain their actions, selectors and footer within Discord limits', () => {
+  for (const view of ['help', 'profile', 'progress', 'compare', 'finishes', 'points', 'clans', 'map', 'daily', 'clan', 'members', 'servers']) {
+    const { actions, groups } = navigate(view);
+    const { components: [container] } = cardPayload({
+      description: 'Карточка', heading: 'Заголовок', image: Buffer.from('mock PNG'), groups,
+    });
+    const json = container.toJSON();
+    const controls = rows(json);
+    assert.deepEqual(new Set(controls.flatMap(control => control.custom_id?.split(':').at(-1) ?? [])), actions, view);
+    assert.ok(json.components.length <= 10, view);
+    assert.ok(1 + json.components.length + controls.length <= 40, view);
+    assert.ok(controls.some(control => control.label === 'На сайте'), view);
+    assert.equal(actions.has('back'), true, view);
+    assert.equal(actions.has('refresh'), view !== 'help', view);
+    assert.equal(actions.has('help'), view !== 'help', view);
+    if (view === 'finishes') {
+      assert.equal(controls.filter(control => control.label?.startsWith('Реплей')).length, 4);
+      assert.ok(actions.has('previous') && actions.has('next'));
     }
-  });
-}
-
-test('comparison keeps both named profile buttons when opened from either profile', () => {
-  const state = { view: 'compare', id: 1, otherId: 2 };
-  for (const id of [1, 2]) {
-    const { rows, layout } = render(model, state, { view: 'profile', id });
-    assert.deepEqual(layout, [[['profile', 'other-profile']], [['back', 'На сайте']]]);
-    assert.deepEqual(rows[0][0].map(component => component.label), [player.username, other.username]);
-    assert.equal(new URL(rows[1][0][1].url).pathname, '/profile/id/1');
   }
 });
 
-test('the finishes shortcut retains the player when opening a map', () => {
-  const { menu } = render({ ...model, items: finishes }, { view: 'finishes', id: 1 }, false);
-  assert.deepEqual(menu[0], { label: 'Карта 1', state: { view: 'map', id: 10, playerId: 1 } });
+test('help groups its search, discovery and settings shortcuts', () => {
+  const { groups } = navigate('help', false);
+  assert.deepEqual(groups.map(group => group[0].toJSON().components.map(control =>
+    control.custom_id?.split(':').at(-1) ?? control.label)), [
+    ['mine', 'find-player', 'find-clan'],
+    ['daily', 'find-map', 'points', 'servers'],
+    ['settings', 'На сайте'],
+  ]);
+});
+
+test('profile and server selectors carry stable destination IDs', () => {
+  assert.deepEqual(navigate('profile', { view: 'map', id: 8 }).menu.map(item => item.state), [
+    { view: 'map', id: 8, playerId: 1 },
+    { view: 'map', id: 9, playerId: 1 },
+  ]);
+  const { groups, menu } = navigate('servers');
+  assert.deepEqual(menu[0].state, { view: 'server', serverId: 'server 0' });
+  const { components: [container] } = cardPayload({ groups });
+  const selector = rows(container.toJSON()).find(control => control.custom_id?.endsWith(':select'));
+  const { label, description, value } = selector.options[0];
+  assert.deepEqual({ label, description, value }, { label: 'Map 0', description: 'Map 0', value: '0' });
+  assert.doesNotMatch(JSON.stringify(selector), /192\.0\.2\.1|server 0/);
+});
+
+test('profile shows one named option when the latest and best finish share a map', () => {
+  const player = { ...renders.player, top_achievement: { map_id: 8, map_name: 'Same Map' } };
+  assert.deepEqual(navigate('profile', false, { ...renders, player }).menu, [{
+    label: 'Последняя и лучшая карта', description: 'Same Map', state: { view: 'map', id: 8, playerId: 1 },
+  }]);
+});
+
+test('replay labels preserve row numbers when an earlier finish has no replay', () => {
+  const items = renders.items.map((item, index) => index === 1 ? { ...item, replay_path: undefined } : item);
+  const { groups } = navigate('finishes', false, { ...renders, items });
+  const { components: [container] } = cardPayload({ groups });
+  const labels = rows(container.toJSON()).map(item => item.label).filter(label => label?.startsWith('Реплей'));
+  assert.deepEqual(labels, ['Реплей 1', 'Реплей 3', 'Реплей 4']);
 });

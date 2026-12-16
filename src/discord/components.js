@@ -24,7 +24,7 @@ export const action = (id, label, { emoji, primary = false } = {}) => ({ id, lab
 export const link = (path, label, emoji = '🌐') => ({ url: siteUrl(path), label, emoji });
 export const profileLink = (id, label = 'На сайте') => link(`/profile/id/${encodeURIComponent(id)}`, label);
 export const clanLink = id => link(`/clans/${encodeURIComponent(id)}`, 'На сайте');
-export const mapLink = id => link(`/maps/${encodeURIComponent(id)}/preview`, 'Превью карты');
+export const mapLink = id => link(`/maps/${encodeURIComponent(id)}/preview`, 'На сайте');
 
 export function buttonRows(items, prefix) {
   const rows = [];

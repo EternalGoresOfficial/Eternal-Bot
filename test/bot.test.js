@@ -27,11 +27,12 @@ test('configuration accepts a Discord server ID and rejects invalid values', () 
 test('slash commands expose nickname settings and optional profile lookup', () => {
   const options = new Map(commands.map(({ name, options }) => [name, options]));
   assert.deepEqual(options.get('set').map(({ name, required }) => [name, required]), [['nickname', false]]);
-  for (const command of ['profile', 'player']) {
+  for (const command of ['profile', 'player', 'progress', 'finishes']) {
     assert.deepEqual(options.get(command).map(({ name, required }) => [name, required]), [['player', false]]);
   }
-  for (const command of ['progress', 'finishes', 'compare']) {
-    assert.equal(options.get(command).find(({ name }) => name === 'player').required, true);
+  assert.deepEqual(options.get('compare').map(({ name, required }) => [name, required]), [['opponent', true], ['player', false]]);
+  for (const subcommand of options.get('clan')) {
+    assert.deepEqual(subcommand.options.map(({ name, required }) => [name, required]), [['clan', false]]);
   }
   assert.match(help, /`\/set nickname:RoflikBEST`.*`\/profile` без параметров/);
   assert.match(help, /`\/profile player:#11`/);

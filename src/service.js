@@ -1,3 +1,4 @@
+import { createHmac, randomBytes } from 'node:crypto';
 import { apiError } from './api.js';
 import { suggestPlayers } from './matching.js';
 
@@ -5,6 +6,26 @@ const fold = (text) => text.toLowerCase();
 const validId = (id) => Number.isInteger(id) && id >= 1 && id <= 2_147_483_647;
 const candidate = (kind, item) => ({ id: item.id, name: kind === 'player' ? item.username : item.name });
 const getPage = (page, max) => Number.isInteger(page) ? Math.min(max, Math.max(1, page)) : 1;
+const number = (value) => Number.isFinite(value) ? value : undefined;
+const scoreKey = (mode) => ({ weekly: 'weekly_points', epoints: 'epoints' })[mode] ?? 'points';
+
+function mapResult(data, playerId, mode) {
+  const items = data?.items ?? [];
+  const row = data?.me ?? items.find((item) => (item.player_id ?? item.id) === playerId ||
+    (mode === 'team' && item.team?.some((member) => member.id === playerId)));
+  if (!row) return { status: data ? 'none' : 'unknown' };
+  const timeMs = number(row.time_ms);
+  const leader = items[0];
+  const leaderTimeMs = leader?.rank === 1 ? number(leader.time_ms) : undefined;
+  return {
+    status: 'found', rank: number(row.rank), timeMs, leaderTimeMs,
+    deltaMs: timeMs >= leaderTimeMs ? timeMs - leaderTimeMs : undefined,
+    replayPath: typeof row.replay_path === 'string' && /^\/(?!\/)[^\\\u0000-\u0020]+$/u.test(row.replay_path)
+      ? row.replay_path : undefined,
+    strictSolo: typeof row.strict_solo === 'boolean' ? row.strict_solo : undefined,
+    username: mode === 'solo' ? row.username : row.team?.find((member) => member.id === playerId)?.username,
+  };
+}
 
 function choose(kind, items, query) {
   const key = fold(query);
@@ -18,6 +39,95 @@ export function createService(get) {
   const catalog = () => get('/maps/catalog');
   const player = (id) => get(`/players/${id}`);
   const clan = async (id) => (await get(`/clans/${id}`)).clan;
+  const serverKey = randomBytes(32);
+
+  function serverRow(server) {
+    const info = server?.info;
+    if (typeof info?.map?.name !== 'string' || !Array.isArray(info.clients)) return undefined;
+    const identity = Array.isArray(server.addresses) && server.addresses.length
+      ? [...server.addresses].sort() : [server.location, info.name];
+    return {
+      serverId: createHmac('sha256', serverKey).update(JSON.stringify(identity)).digest('base64url').slice(0, 20),
+      name: info.name, location: server.location, map: info.map.name,
+      max_players: info.max_players,
+      online: info.clients.filter((client) => client?.is_player === true).length,
+      spectators: info.clients.filter((client) => client?.is_player === false).length,
+    };
+  }
+
+  function playerCard(id) {
+    if (!validId(id)) throw apiError(400);
+    return get(`/players/${id}/card`);
+  }
+
+  async function playerClanId(id) {
+    const card = await playerCard(id);
+    return validId(card.clan?.id) ? card.clan.id : undefined;
+  }
+
+  async function personal(state, playerId) {
+    if (!validId(playerId)) throw apiError(400);
+    const { view, id } = state;
+    if (view === 'points') {
+      const mode = ['points', 'epoints', 'weekly'].includes(state.mode) ? state.mode : 'points';
+      const data = await get(`/leaderboards/${mode}`, { player_id: playerId, page: 1, page_size: 1, hide_banned: 1 });
+      const row = data.me ?? data.items?.find((item) => (item.player_id ?? item.id) === playerId);
+      return {
+        view, mode, status: row ? 'found' : 'none',
+        rank: number(row?.rank), points: number(row?.[scoreKey(mode)]),
+        mapsCompleted: number(row?.maps_completed), username: row?.username,
+      };
+    }
+
+    if (view === 'map' || view === 'daily') {
+      const mapId = view === 'daily' ? state.mapId : id;
+      if (!validId(mapId)) throw apiError(400);
+      const results = await Promise.allSettled(['solo', 'team'].map((mode) =>
+        get(`/maps/${mapId}/top`, { mode, page: 1, page_size: 1, hide_banned: 1, player_id: playerId })));
+      const [solo, team] = results;
+      if (solo.status === 'rejected' && team.status === 'rejected') throw solo.reason;
+      const soloResult = mapResult(solo.value, playerId, 'solo');
+      const teamResult = mapResult(team.value, playerId, 'team');
+      return { view, mapId, solo: soloResult, team: teamResult, username: soloResult.username ?? teamResult.username };
+    }
+
+    if (!['clan', 'members', 'clans'].includes(view) || (view !== 'clans' && !validId(id))) throw apiError(400);
+    const card = await playerCard(playerId);
+    const username = card.username;
+    const clanId = card.clan?.id;
+    if (!validId(clanId)) {
+      return { view, username, isMember: card.clan === null ? false : undefined };
+    }
+    if (view !== 'clans' && id !== clanId) return { view, username, isMember: false };
+
+    const size = 25;
+    const [clanResult, memberResult] = await Promise.allSettled([
+      clan(clanId),
+      get(`/clans/${clanId}/members`, { sort: 'points', limit: size, offset: 0 }),
+    ]);
+    if (clanResult.status === 'rejected' && memberResult.status === 'rejected') throw clanResult.reason;
+    const details = clanResult.value ?? card.clan;
+    const mode = view === 'clans' && state.mode === 'weekly' ? 'weekly' : 'total';
+    const rows = memberResult.value?.items ?? [];
+    const memberIndex = rows.findIndex((item) => (item.player_id ?? item.id) === playerId);
+    const member = rows[memberIndex];
+    const memberPoints = number(member?.points);
+    const noTies = memberPoints !== undefined &&
+      rows.slice(0, memberIndex).every((item) => item.points > memberPoints) &&
+      (memberIndex + 1 < rows.length ? rows[memberIndex + 1]?.points < memberPoints : rows.length < size);
+    return {
+      view, username, isMember: true,
+      clan: {
+        id: clanId, name: details.name, tag: details.tag, mode,
+        rank: number(mode === 'weekly' ? details.weekly_rank : details.rank),
+        points: number(mode === 'weekly' ? details.weekly_points : details.total_points),
+      },
+      member: member && {
+        rank: number(member.rank) ?? (noTies ? memberIndex + 1 : undefined),
+        points: memberPoints, mapsCompleted: number(member.maps_completed), finishes: number(member.total_finishes),
+      },
+    };
+  }
 
   async function resolve(kind, query) {
     if (!['player', 'clan', 'map'].includes(kind)) throw apiError(400);
@@ -127,8 +237,7 @@ export function createService(get) {
           ? get('/clans/top', { mode, page, page_size: 6 })
           : get(`/leaderboards/${mode}`, { page, page_size: 6, hide_banned: 1 });
         const [results, background] = await Promise.all([ranking, backdrop()]);
-        const scoreKey = mode === 'weekly' ? 'weekly_points' : mode === 'epoints' ? 'epoints' : 'points';
-        const items = results.items.map((row) => ({ ...row, points: row[scoreKey] }));
+        const items = results.items.map((row) => ({ ...row, points: row[scoreKey(mode)] }));
         return { ...model, mode, items, background, hasNext: page < maxPage && Boolean(results.has_next) };
       }
       case 'map': {
@@ -165,16 +274,10 @@ export function createService(get) {
         const filter = fold(String(state.filter ?? '').trim());
         const rows = [];
         for (const server of servers) {
-          const info = server?.info;
-          if (typeof info?.map?.name !== 'string' || !Array.isArray(info.clients)) continue;
-          if (state.region && state.region !== 'all' && server.location !== state.region) continue;
-          if (!fold(info.map.name).includes(filter)) continue;
-          const online = info.clients.filter((client) => client?.is_player === true).length;
-          const spectators = info.clients.filter((client) => client?.is_player === false).length;
-          rows.push({
-            name: info.name, location: server.location, map: info.map.name,
-            max_players: info.max_players, online, spectators,
-          });
+          const row = serverRow(server);
+          if (!row) continue;
+          if (state.region && state.region !== 'all' && row.location !== state.region) continue;
+          if (fold(row.map).includes(filter)) rows.push(row);
         }
         rows.sort((a, b) => b.online - a.online);
         const size = 5;
@@ -188,10 +291,24 @@ export function createService(get) {
           background: rows[0] ? await backdrop(rows[0].map) : undefined,
         };
       }
+      case 'server': {
+        if (typeof state.serverId !== 'string' || !/^[\w-]{20}$/.test(state.serverId)) throw apiError(400);
+        const { servers } = await get('/servers');
+        const matches = servers.map((entry) => ({ entry, row: serverRow(entry) }))
+          .filter(({ row }) => row?.serverId === state.serverId);
+        if (matches.length !== 1) throw apiError(404);
+        const { entry, row } = matches[0];
+        const items = entry.info.clients.filter((client) => client?.is_player === true && typeof client.name === 'string')
+          .map(({ name }) => ({ name }));
+        const maps = (await catalog().catch(() => []))
+          .filter((map) => fold(map.name) === fold(row.map));
+        const map = maps.find((entry) => entry.name === row.map) ?? (maps.length === 1 ? maps[0] : undefined);
+        return { ...model, server: row, items, mapId: map?.id, background: map?.thumb_url };
+      }
       default:
         throw apiError(400);
     }
   }
 
-  return { resolve, autocomplete, load, getPlayer: player };
+  return { resolve, autocomplete, load, getPlayer: player, personal, playerClanId };
 }

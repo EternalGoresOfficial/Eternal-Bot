@@ -21,4 +21,5 @@ test('карточка справки показывает команды, ал�
   assert.match(html, /<code>#ID<\/code>/);
   assert.match(html, /<code>\/profile player:RoflikBEST<\/code>/);
   assert.match(html, /<code>\/set nickname:RoflikBEST<\/code>.*<code>\/profile<\/code>/);
+  assert.match(html, /<code>\/compare opponent:ник<\/code>/);
 });
