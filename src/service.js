@@ -1,4 +1,5 @@
 import { apiError } from './api.js';
+import { suggestPlayers } from './matching.js';
 
 const fold = (text) => text.toLowerCase();
 const validId = (id) => Number.isInteger(id) && id >= 1 && id <= 2_147_483_647;
@@ -31,7 +32,12 @@ export function createService(get) {
 
       if (kind === 'player') {
         if (Array.from(text).length > 32) throw apiError(400);
-        return choose(kind, await get('/players/search', { q: text, limit: 10 }), text);
+        const limit = 10;
+        const search = (q) => get('/players/search', { q, limit });
+        const items = await search(text);
+        const exact = items.filter((item) => item.username === text);
+        if (exact.length) return exact.slice(0, limit).map((item) => candidate(kind, item));
+        return items.length ? choose(kind, items, text) : await suggestPlayers(text, search, limit);
       }
       if (kind === 'clan') {
         if (Array.from(text).length > 64) throw apiError(400);
@@ -187,5 +193,5 @@ export function createService(get) {
     }
   }
 
-  return { resolve, autocomplete, load };
+  return { resolve, autocomplete, load, getPlayer: player };
 }

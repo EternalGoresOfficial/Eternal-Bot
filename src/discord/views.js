@@ -85,6 +85,11 @@ function layout(model, state, previous) {
     model.hasNext && contextButton('next', state.view === 'finishes' ? 'Ещё 4' : 'Далее', '▶️', true),
   ];
   switch (state.view) {
+    case 'help': return [[
+      contextButton('daily', 'Карта дня', '☀️'),
+      contextButton('points', 'Топ игроков', '🏆'),
+      contextButton('servers', 'Серверы', '📡'),
+    ], []];
     case 'profile': return [[progress, compare, finishes, clanButton], [], [onSite]];
     case 'progress': return [[profile, finishes, compare, clanButton], [], [onSite]];
     case 'compare': return [[contextButton('profile', player.username, '👤'),

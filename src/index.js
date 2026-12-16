@@ -4,6 +4,7 @@ import { readConfig } from './config.js';
 import { createApi } from './api.js';
 import { createService } from './service.js';
 import { createRenderer } from './render.js';
+import { openPreferences } from './preferences.js';
 import { createHandler, registerCommands } from './discord/index.js';
 
 async function main() {
@@ -26,6 +27,15 @@ async function main() {
     return;
   }
 
+  let preferences;
+  try {
+    preferences = openPreferences();
+  } catch {
+    console.error('Could not open the player preferences database.');
+    process.exitCode = 1;
+    return;
+  }
+
   const client = new Client({
     intents: [GatewayIntentBits.Guilds],
     allowedMentions: { parse: [] },
@@ -34,7 +44,9 @@ async function main() {
   const handleInteraction = createHandler({
     service: createService(createApi()),
     render: renderer.render,
+    preferences,
   });
+  const interactions = new Set();
   let stopping = false;
 
   async function stop(exitCode = 0) {
@@ -43,10 +55,16 @@ async function main() {
     }
     stopping = true;
     process.exitCode = exitCode;
-    try {
-      await Promise.all([client.destroy(), renderer.close()]);
-    } catch {
-      console.error('Could not close the Discord connection or the card renderer.');
+    const [discord] = await Promise.allSettled([
+      Promise.resolve().then(() => client.destroy()),
+      ...interactions,
+    ]);
+    const resources = await Promise.allSettled([
+      Promise.resolve().then(() => renderer.close()),
+      Promise.resolve().then(() => preferences.close()),
+    ]);
+    if ([discord, ...resources].some((result) => result.status === 'rejected')) {
+      console.error('Could not close all bot resources.');
       process.exitCode = 1;
     }
   }
@@ -64,12 +82,13 @@ async function main() {
     }
   });
 
-  client.on(Events.InteractionCreate, async (interaction) => {
-    try {
-      await handleInteraction(interaction);
-    } catch {
+  client.on(Events.InteractionCreate, (interaction) => {
+    if (stopping) return;
+    const pending = handleInteraction(interaction).catch(() => {
       console.error('Could not process Discord interaction.');
-    }
+    });
+    interactions.add(pending);
+    void pending.then(() => interactions.delete(pending));
   });
 
   client.on(Events.Error, () => {

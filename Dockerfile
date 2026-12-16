@@ -13,5 +13,6 @@ COPY --chown=node:node src/ ./src/
 COPY --chown=node:node docs/mockups/*.css docs/mockups/lens.js ./docs/mockups/
 COPY --chown=node:node docs/mockups/assets/*.woff2 docs/mockups/assets/icons.json docs/mockups/assets/*-license.txt ./docs/mockups/assets/
 
+RUN install -d -m 0700 -o node -g node /app/data
 USER node
 CMD ["node", "src/index.js"]

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import * as art from './profile-art.js';
+import { guide, guideCss } from './guide.js';
 
 const read = (file) => readFileSync(new URL(`../../docs/mockups/${file}`, import.meta.url), 'utf8');
 const icons = JSON.parse(read('assets/icons.json'));
@@ -269,11 +270,24 @@ function fallback(right) {
   canvas.height = 260;
   const ctx = canvas.getContext('2d');
   const wash = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  wash.addColorStop(0, right ? '#584966' : '#5a6477');
-  wash.addColorStop(.55, right ? '#3d3347' : '#30394a');
-  wash.addColorStop(1, '#181921');
+  const palette = mode === 'guide' ? ['#43587f', '#293752', '#352c51']
+    : right ? ['#584966', '#3d3347', '#181921'] : ['#5a6477', '#30394a', '#181921'];
+  wash.addColorStop(0, palette[0]);
+  wash.addColorStop(.55, palette[1]);
+  wash.addColorStop(1, palette[2]);
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (mode === 'guide') {
+    for (let band = 0; band < 8; band++) {
+      ctx.fillStyle = band % 2 ? '#c8dfff0e' : '#120e3b20';
+      ctx.beginPath();
+      ctx.moveTo(band * 87 - 260, canvas.height);
+      ctx.lineTo(band * 87 + 58, 0);
+      ctx.lineTo(band * 87 + 108, 0);
+      ctx.lineTo(band * 87 - 171, canvas.height);
+      ctx.fill();
+    }
+  }
   return canvas.toDataURL();
 }
 async function backgroundData(url, right) {
@@ -324,6 +338,7 @@ export async function cardHtml(model, image) {
     case 'clan': view = await clanCard(clan, items, load); break;
     case 'members': view = members(clan, items, model); break;
     case 'servers': view = servers(model, items); break;
+    case 'help': view = screen('helpPage', guide(model, esc, icon), undefined, 'guide'); break;
     default: throw new RangeError('Неизвестный вид карточки');
   }
   const [background, second] = await Promise.all([load(view.background), load(view.second)]);
@@ -332,7 +347,7 @@ export async function cardHtml(model, image) {
   return `<!doctype html><html lang="ru"><head><meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
-  <title>Eternal Gores</title><style>${encodedFonts}${pageCss}${styles}${cardCss}</style></head>
+  <title>Eternal Gores</title><style>${encodedFonts}${pageCss}${styles}${cardCss}${model.view === 'help' ? guideCss : ''}</style></head>
   <body><main><div id="preview"><div id="card" class="${view.css}">
   <canvas id="optics" aria-hidden="true"></canvas>${art.defs}${view.body}</div></div></main>
   <script>const assets = ${JSON.stringify(assets)}; const key = ${JSON.stringify(key)}; const mode = ${JSON.stringify(view.mode)};

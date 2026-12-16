@@ -1,9 +1,9 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { ApplicationCommandType, SlashCommandBuilder } from 'discord.js';
 
 const command = (name, description) => new SlashCommandBuilder().setName(name).setDescription(description).setNSFW(false);
-const query = (builder, name, description, autocomplete = false) => builder.addStringOption(option =>
-  option.setName(name).setDescription(description).setRequired(true).setMaxLength(100).setAutocomplete(autocomplete));
-const player = builder => query(builder, 'player', 'Точный ник или ID в формате #123.');
+const query = (builder, name, description, { autocomplete = false, required = true } = {}) => builder.addStringOption(option =>
+  option.setName(name).setDescription(description).setRequired(required).setMaxLength(100).setAutocomplete(autocomplete));
+const player = (builder, options) => query(builder, 'player', 'Точный ник или ID в формате #123.', options);
 const clan = builder => query(builder, 'clan', 'Название, тег или ID в формате #123.');
 
 function topMode(builder, players) {
@@ -13,10 +13,10 @@ function topMode(builder, players) {
 }
 
 export const commands = [
-  command('help', 'Показать команды Eternal Gores.'),
-  command('ping', 'Проверить, отвечает ли бот Eternal Gores.'),
-  player(command('profile', 'Показать профиль игрока.')),
-  player(command('player', 'Показать профиль игрока.')),
+  command('help', 'Показать гайд по командам Eternal Gores в виде картинки.'),
+  query(command('set', 'Сохранить игровой ник или открыть настройки ника.'), 'nickname', 'Точный игровой ник или ID в формате #123.', { required: false }),
+  player(command('profile', 'Показать профиль игрока. Без параметра используется сохранённый ник.'), { required: false }),
+  player(command('player', 'Показать профиль игрока. Без параметра используется сохранённый ник.'), { required: false }),
   player(command('progress', 'Показать прогресс игрока по сложностям.')),
   player(command('finishes', 'Показать финиши игрока.')),
   query(player(command('compare', 'Сравнить двух игроков.')), 'opponent', 'Ник или ID второго игрока.'),
@@ -26,7 +26,7 @@ export const commands = [
   command('top', 'Показать рейтинг Eternal Gores.')
     .addSubcommand(sub => topMode(sub.setName('players').setDescription('Рейтинг игроков по очкам.'), true))
     .addSubcommand(sub => topMode(sub.setName('clans').setDescription('Рейтинг кланов по очкам.'), false)),
-  query(command('map', 'Найти карту Eternal Gores.'), 'name', 'Название карты или ID в формате #123.', true),
+  query(command('map', 'Найти карту Eternal Gores.'), 'name', 'Название карты или ID в формате #123.', { autocomplete: true }),
   command('daily', 'Показать карту дня.'),
   command('servers', 'Показать онлайн на игровых серверах.')
     .addStringOption(option => option.setName('region').setDescription('Регион серверов.').addChoices(
@@ -37,6 +37,9 @@ export const commands = [
 export async function registerCommands(client, guildId) {
   const manager = client.application.commands;
   const existing = await manager.fetch({ guildId, withLocalizations: true });
+  const retired = existing.find(item => item.name === 'ping' && item.type === ApplicationCommandType.ChatInput);
+  if (retired) await manager.delete(retired.id, guildId);
+
   for (const data of commands) {
     const current = existing.find(item => item.name === data.name && item.type === data.type);
     if (!current) {
@@ -52,15 +55,31 @@ export async function registerCommands(client, guildId) {
   }
 }
 
+export const guide = {
+  view: 'help',
+  commands: [
+    { usage: '/help', description: 'Гайд по командам' },
+    { usage: '/set', description: 'Сохранение и сброс ника' },
+    { usage: '/profile', description: 'Профиль игрока' },
+    { usage: '/player', description: 'Профиль игрока' },
+    { usage: '/progress', description: 'Прогресс по сложностям' },
+    { usage: '/finishes', description: 'Финиши и реплеи' },
+    { usage: '/compare', description: 'Сравнение двух игроков' },
+    { usage: '/clan info', description: 'Карточка клана' },
+    { usage: '/clan members', description: 'Состав клана' },
+    { usage: '/top players', description: 'Рейтинг игроков' },
+    { usage: '/top clans', description: 'Рейтинг кланов' },
+    { usage: '/map', description: 'Поиск карты' },
+    { usage: '/daily', description: 'Карта дня' },
+    { usage: '/servers', description: 'Онлайн на серверах' },
+  ],
+  example: '/profile player:RoflikBEST',
+  nicknameExample: '/set nickname:RoflikBEST',
+};
+
 export const help = [
   '**Команды Eternal Gores**',
-  '`/profile`, `/player` — профиль игрока',
-  '`/progress` — прогресс по сложностям',
-  '`/finishes` — финиши и реплеи',
-  '`/compare` — сравнить двух игроков',
-  '`/clan info`, `/clan members` — карточка и состав клана',
-  '`/top players`, `/top clans` — рейтинги по очкам',
-  '`/map` — поиск карты, `/daily` — карта дня',
-  '`/servers` — онлайн, `/ping` — проверка бота',
-  'Например, `/profile player:RoflikBEST` или `/profile player:#11`. Ник из цифр вводится без `#`.',
+  ...guide.commands.map(({ usage, description }) => `\`${usage}\` — ${description}`),
+  `Сохраните ник командой \`${guide.nicknameExample}\`, затем вызывайте \`/profile\` без параметров. Команда \`/set\` без параметров открывает настройки ника.`,
+  `Другого игрока можно найти по точному нику (\`${guide.example}\`) или по ID с префиксом \`#\` (\`/profile player:#11\`).`,
 ].join('\n');

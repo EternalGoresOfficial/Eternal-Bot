@@ -30,6 +30,17 @@ jobs:
           docker build \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --tag "eternal-bot:${GITHUB_SHA}" .
+      - name: Check that the selected player survives container replacement
+        run: |
+          volume=$(docker volume create)
+          trap 'docker volume rm "$volume"' EXIT
+          check_preferences() {
+            docker run --rm --network none --read-only --cap-drop ALL \
+              -v "$volume:/app/data" "eternal-bot:${GITHUB_SHA}" \
+              node --input-type=module -e "import {openPreferences} from './src/preferences.js'; const db = openPreferences(); $1; db.close()"
+          }
+          check_preferences "db.set('123456789012345678', 11)"
+          check_preferences "if (db.get('123456789012345678') !== 11) throw Error('Missing saved profile')"
       - name: Render all card layouts offline in the production image
         run: |
           docker run --rm --init --network none --read-only \

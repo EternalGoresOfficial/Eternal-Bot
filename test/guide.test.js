@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { cardHtml } from '../src/cards/template.js';
+
+test('карточка справки показывает команды, алиас и пример без запроса изображений', async () => {
+  const usages = [
+    '/help', '/set', '/profile', '/player', '/progress', '/finishes', '/compare', '/clan info',
+    '/clan members', '/top players', '/top clans', '/map', '/daily', '/servers',
+  ];
+  const html = await cardHtml({
+    view: 'help',
+    commands: usages.map((usage) => ({ usage, description: '<Описание>' })),
+    example: '/profile player:RoflikBEST',
+    nicknameExample: '/set nickname:RoflikBEST',
+  }, () => assert.fail('Карточка справки не загружает изображения'));
+  assert.match(html, /class="helpPage"/);
+  assert.match(html, /<h1>Команды<\/h1>/);
+  for (const usage of usages) assert.ok(html.includes(`>${usage}<`), usage);
+  assert.match(html, /<code>\/profile<\/code><small>\/player<\/small>/);
+  assert.match(html, /&lt;Описание&gt;/);
+  assert.match(html, /<code>#ID<\/code>/);
+  assert.match(html, /<code>\/profile player:RoflikBEST<\/code>/);
+  assert.match(html, /<code>\/set nickname:RoflikBEST<\/code>.*<code>\/profile<\/code>/);
+});

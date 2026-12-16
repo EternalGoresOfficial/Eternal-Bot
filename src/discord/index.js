@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ActionRowBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from 'discord.js';
-import { commands, help } from './commands.js';
+import { commands, guide, help } from './commands.js';
 import { action, buttonRows, limit, safe, selectionRow } from './components.js';
 import { fallback, heading, navigation, nextMode, nextSort, ownerId } from './views.js';
 import { cardPayload } from './container.js';
@@ -15,10 +15,19 @@ const titles = { player: 'Игрок', clan: 'Клан', map: 'Карта' };
 const maxSessions = 1000;
 const sessionsTtl = 15 * 60 * 1000;
 
-function initial(interaction) {
+const personalProfile = name => name === 'profile' || name === 'player';
+const bindHint = 'Привяжите профиль командой `/set nickname:RoflikBEST` со своим ником.';
+
+function initial(interaction, preferences) {
   const { commandName, options } = interaction;
   if (['player', 'profile', 'progress', 'finishes', 'compare'].includes(commandName)) {
-    const pending = [{ kind: 'player', query: options.getString('player', true), field: 'id' }];
+    const personal = personalProfile(commandName);
+    const query = options.getString('player', !personal);
+    if (personal && query == null) {
+      const id = preferences.get(interaction.user.id);
+      return id === undefined ? null : { state: { view: 'profile', id } };
+    }
+    const pending = [{ kind: 'player', query, field: 'id' }];
     if (commandName === 'compare') pending.push({ kind: 'player', query: options.getString('opponent', true), field: 'otherId' });
     return { state: { view: commandName === 'player' ? 'profile' : commandName }, pending };
   }
@@ -63,7 +72,10 @@ function navigate(session, id, value) {
   if (id === 'select') {
     const index = selectIndex(value, (matches ?? menu).length);
     if (index < 0) return null;
-    if (matches) return { state: { ...state, [pending[0].field]: matches[index].id }, pending: pending.slice(1), history };
+    if (matches) return {
+      state: { ...state, [pending[0].field]: matches[index].id },
+      pending: pending.slice(1), history, corrections: session.corrections,
+    };
     const entry = menu[index];
     return move(entry.state);
   }
@@ -93,9 +105,65 @@ function opponentModal(customId) {
     .addComponents(new ActionRowBuilder().addComponents(input));
 }
 
-export function createHandler({ service, render, now = Date.now, ttl = sessionsTtl }) {
+export function createHandler({ service, render, preferences = new Map(), now = Date.now, ttl = sessionsTtl }) {
   const sessions = new Map();
+  // Unlike player data, the guide only changes with a new release.
+  let guideImage;
+  async function renderCard(model) {
+    if (model.view !== 'help') return render(model);
+    guideImage ??= render(guide).catch(error => {
+      guideImage = undefined;
+      throw error;
+    });
+    return guideImage;
+  }
   const notice = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: mentionPolicy });
+
+  function invalidateUnlink(owner) {
+    for (const [key, session] of sessions) {
+      if (session.owner === owner && session.unlinkId !== undefined) sessions.delete(key);
+    }
+  }
+
+  async function setProfile(interaction) {
+    const owner = interaction.user.id;
+    const nickname = interaction.options.getString('nickname');
+    if (nickname == null) {
+      let id;
+      try {
+        id = preferences.get(owner);
+      } catch (error) {
+        return notice(interaction, explanation(error));
+      }
+      if (id === undefined) return notice(interaction, `Профиль ещё не привязан. ${bindHint}`);
+      const key = randomUUID();
+      const components = buttonRows([action('unlink', 'Отвязать профиль')], `${namespace}:${key}`);
+      prune();
+      sessions.set(key, { owner, unlinkId: id, expires: now() + ttl });
+      return interaction.reply({ content: `Привязан профиль **#${id}**.`, components, flags: MessageFlags.Ephemeral, allowedMentions: mentionPolicy });
+    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    let content;
+    try {
+      const query = nickname.trim();
+      const matches = await service.resolve('player', query);
+      const match = matches.length === 1 && matches[0];
+      if (match && !match.suggested && (/^#\d+$/.test(query) || match.name === query)) {
+        const player = await service.getPlayer(match.id);
+        preferences.set(owner, match.id);
+        invalidateUnlink(owner);
+        content = `Привязан профиль **${safe(player.username)}** (#${match.id}). Теперь можно открыть его командой \`/profile\`.`;
+      } else if (matches.length) {
+        const choices = matches.slice(0, 10).map(item => `• ${safe(limit(item.name, 32))} (#${item.id})`).join('\n');
+        content = `Укажите точный ник или #ID в команде \`/set\`. Возможные совпадения:\n${choices}`;
+      } else {
+        content = 'Игрок не найден. Повторите `/set` с точным ником или #ID.';
+      }
+    } catch (error) {
+      content = explanation(error);
+    }
+    return interaction.editReply({ content, allowedMentions: mentionPolicy });
+  }
 
   function prune() {
     for (const [key, session] of sessions) {
@@ -114,6 +182,7 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
 
   async function buildReply(interaction, request, edit) {
     let { state, pending = [], history = [] } = request;
+    const corrections = [...(request.corrections ?? [])];
     state = { page: 1, ...state };
     const key = randomUUID();
     const prefix = `${namespace}:${key}`;
@@ -127,7 +196,7 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
         throw error;
       }
       if (matches.length > 1) {
-        Object.assign(session, { pending, matches });
+        Object.assign(session, { pending, matches, corrections });
         session.actions.add('select');
         const options = matches.map(match => ({ label: match.name, description: `#${match.id}` }));
         const groups = [[selectionRow(options, prefix)]];
@@ -136,12 +205,15 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
           groups.push(buttonRows([action('back', 'Назад', { emoji: '↩️' })], prefix));
         }
         await edit(cardPayload({
-          description: `${titles[kind]} · несколько совпадений для «${safe(limit(query, 100))}».`, groups,
+          description: matches.some(match => match.suggested)
+            ? `Возможно, вы имели в виду одного из этих игроков? Выберите ник для «${safe(limit(query, 100))}».`
+            : `${titles[kind]} · несколько совпадений для «${safe(limit(query, 100))}».`, groups,
         }));
         prune();
         sessions.set(key, { ...session, expires: now() + ttl });
         return;
       }
+      if (matches[0].suggested) corrections.push(field);
       state = { ...state, [field]: matches[0].id };
       pending = pending.slice(1);
     }
@@ -150,23 +222,26 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
       error.status = 400;
       throw error;
     }
-    const model = await service.load(state);
+    const model = state.view === 'help' ? guide : await service.load(state);
     state = { ...state, page: model.page ?? state.page };
     const { groups, actions, menu } = navigation(model, state, history.at(-1) ?? false, prefix);
     session.actions = actions;
-    const description = fallback(model, state);
+    const correctedNames = corrections.map(field => field === 'otherId' ? model.other : model.player)
+      .filter(player => player?.username).map(player => `**${safe(player.username)}**`);
+    const suggestion = correctedNames.length ? `Возможно, вы имели в виду ${correctedNames.join(' и ')}?` : null;
+    const description = [suggestion, state.view === 'help' ? help : fallback(model, state)].filter(Boolean).join('\n');
     const canAttach = interaction.appPermissions?.has(PermissionFlagsBits.AttachFiles) ?? true;
     let image;
     if (canAttach) {
       try {
-        image = await render(model);
+        image = await renderCard(model);
       } catch {
         // Text and all navigation remain available when image rendering fails.
       }
     }
     const hasImage = Buffer.isBuffer(image) && image.length > 0 &&
       image.length <= (interaction.attachmentSizeLimit ?? 10 * 1024 * 1024);
-    const payload = { description, heading: heading(model, state), groups };
+    const payload = { description, heading: suggestion ?? heading(model, state), groups };
     if (hasImage) {
       try {
         await edit(cardPayload({ ...payload, image }));
@@ -201,13 +276,18 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
       return interaction.respond(choices.slice(0, 25).map(({ name, value }) => ({ name: limit(name, 100), value })));
     }
     if (interaction.isChatInputCommand()) {
+      if (interaction.commandName === 'set') return setProfile(interaction);
       if (!supported.has(interaction.commandName)) return;
-      if (interaction.commandName === 'help' || interaction.commandName === 'ping') {
-        return interaction.reply({ content: interaction.commandName === 'help' ? help : 'Понг от Eternal Gores!', allowedMentions: mentionPolicy });
+      let request;
+      try {
+        request = initial(interaction, preferences);
+      } catch (error) {
+        return notice(interaction, explanation(error));
       }
+      if (!request) return notice(interaction, `Профиль ещё не привязан. ${bindHint} Или укажите игрока, например \`/profile player:RoflikBEST\`.`);
       await interaction.deferReply();
       try {
-        await show(interaction, initial(interaction));
+        await show(interaction, request);
       } catch (error) {
         await interaction.editReply(cardPayload({ description: explanation(error) }));
       }
@@ -221,6 +301,21 @@ export function createHandler({ service, render, now = Date.now, ttl = sessionsT
     const session = sessions.get(key);
     if (!session || session.expires <= now()) return notice(interaction, 'Эта карточка устарела. Запустите команду ещё раз.');
     if (session.owner !== interaction.user.id) return notice(interaction, 'Этими кнопками может пользоваться автор команды.');
+    if (session.unlinkId !== undefined) {
+      if (id !== 'unlink' || modal || select) {
+        return notice(interaction, 'Эта кнопка устарела. Откройте настройки командой `/set`.');
+      }
+      try {
+        if (preferences.get(session.owner) !== session.unlinkId) {
+          return notice(interaction, 'Эта кнопка устарела. Откройте настройки командой `/set`.');
+        }
+        preferences.delete(session.owner);
+        invalidateUnlink(session.owner);
+      } catch {
+        return notice(interaction, 'Не удалось отвязать профиль. Попробуйте чуть позже.');
+      }
+      return interaction.update({ content: 'Профиль отвязан.', components: [], allowedMentions: mentionPolicy });
+    }
     if (session.busy) return notice(interaction, 'Карточка уже обновляется. Повторите чуть позже.');
     if (!session.actions.has(id) || (select !== (id === 'select')) || (modal && (id !== 'compare-modal' || !interaction.isFromMessage()))) {
       return notice(interaction, 'Это действие для карточки недоступно.');

@@ -2,6 +2,7 @@ import { ComponentType, MessageFlags } from 'discord.js';
 import { cardPayload } from './container.js';
 
 const viewLabels = new Map([
+  ['help', 'справку'],
   ['profile', 'профиль'],
   ['progress', 'прогресс'],
   ['finishes', 'финиши'],

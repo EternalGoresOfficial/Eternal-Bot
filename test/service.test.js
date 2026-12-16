@@ -20,6 +20,65 @@ test('resolves exact names, keeps ambiguous candidates and distinguishes numeric
   ]);
 });
 
+test('prefers the original case when the literal search returns case variants', async () => {
+  const service = createService(async () => [
+    { id: 1, username: 'mint' }, { id: 2, username: 'Mint' },
+  ]);
+  assert.deepEqual(await service.resolve('player', 'Mint'), [{ id: 2, name: 'Mint' }]);
+});
+
+test('suggests a typo with spaces using only the public prefix search', async () => {
+  const requests = [];
+  const service = createService(async (path, params) => {
+    assert.equal(path, '/players/search');
+    assert.equal(params.limit, 10);
+    requests.push(params.q);
+    return params.q === 'RoflikBe' ? [{ id: 8, username: 'RoflikBEST' }] : [];
+  });
+  assert.deepEqual(await service.resolve('player', 'Roflik Besed'), [
+    { id: 8, name: 'RoflikBEST', suggested: true },
+  ]);
+  assert.deepEqual(requests, ['Roflik Besed', 'RoflikBe']);
+});
+
+test('ranks close transpositions and keeps alternatives from the fallback prefix', async () => {
+  const requests = [];
+  const service = createService(async (_path, { q }) => {
+    requests.push(q);
+    return q === 'Min' ? [
+      { id: 2, username: 'MinFarAway' },
+      { id: 1, username: 'MinOwl' },
+      { id: 3, username: 'Minlolw' },
+    ] : [];
+  });
+  assert.deepEqual(await service.resolve('player', 'MinxoLW'), [
+    { id: 3, name: 'Minlolw', suggested: true },
+    { id: 1, name: 'MinOwl', suggested: true },
+  ]);
+  assert.deepEqual(requests, ['MinxoLW', 'Minx', 'Min']);
+});
+
+test('does not auto-select a lone suggestion from a full prefix page', async () => {
+  const service = createService(async (_path, { q }) => q === 'RoflikBe' ? [
+    { id: 1, username: 'RoflikBEST' },
+    ...Array.from({ length: 9 }, (_, i) => ({ id: i + 2, username: `RoflikBeOther${i}` })),
+  ] : []);
+  assert.deepEqual(await service.resolve('player', 'Roflik Besed'), []);
+});
+
+test('does not broaden numeric names, short names or a hidden result', async () => {
+  const requests = [];
+  const service = createService(async (_path, { q }) => {
+    requests.push(q);
+    if (q === 'Hidden') throw Object.assign(new Error(), { status: 404 });
+    return [];
+  });
+  for (const name of ['87129', '81 29', 'MiT', 'Hidden']) {
+    assert.deepEqual(await service.resolve('player', name), []);
+  }
+  assert.deepEqual(requests, ['87129', '81 29', 'MiT', 'Hidden']);
+});
+
 test('enriches the recent profile finish and avatars from public catalog and clan data', async () => {
   const responses = {
     '/players/11': { id: 11, clan: { id: 16 }, recent_activity: [{ map_id: 731 }, { map_id: 45 }] },

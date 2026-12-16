@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { cardHtml } from '../src/cards/template.js';
+import { guide } from '../src/discord/commands.js';
 import { createRenderer } from '../src/render.js';
 
 const player = {
@@ -19,6 +20,7 @@ const items = Array.from({ length: 7 }, (_, index) => ({
   map: map.name, location: 'eu:ru', online: 2, max_players: 64,
 }));
 const cases = [
+  guide,
   { view: 'profile', player }, { view: 'profile', player: other },
   { view: 'progress', player }, { view: 'compare', player, other },
   { view: 'finishes', player, items: items.slice(0, 4) },

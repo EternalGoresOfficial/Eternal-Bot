@@ -12,6 +12,8 @@ services:
     mem_limit: 768m
     pids_limit: 192
     read_only: true
+    volumes:
+      - preferences:/app/data
     tmpfs:
       - /tmp:rw,nosuid,nodev,size=128m,mode=1777
     cap_drop: [ALL]
@@ -21,3 +23,6 @@ services:
       options:
         max-size: 5m
         max-file: '2'
+
+volumes:
+  preferences:

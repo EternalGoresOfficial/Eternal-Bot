@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHandler, registerCommands } from '../src/discord/index.js';
 import { createService } from '../src/service.js';
+import { commands, guide } from '../src/discord/commands.js';
 import { ComponentType, MessageFlags } from 'discord.js';
 
 function interaction(kind, data = {}) {
@@ -15,6 +16,7 @@ function interaction(kind, data = {}) {
     isStringSelectMenu: () => kind === 'select', isModalSubmit: () => kind === 'modal',
     isButton: () => kind === 'button', isFromMessage: () => true,
     reply: record('reply'), editReply: record('edit'), deferReply: record('defer'), deferUpdate: record('update'),
+    update: record('replace'),
     followUp: record('followup'), showModal: record('modal'), respond: record('respond'), ...properties,
   };
 }
@@ -53,6 +55,68 @@ const component = (event, action) => componentData(event, action)?.custom_id;
 
 const bodyText = payload => payload.content ?? children(payload).map(row => row.content).filter(Boolean).join('\n');
 const contents = event => bodyText(event.calls.at(-1)[1]);
+
+await test('saved profiles are private to the caller and explicit profile queries take priority', async () => {
+  const preferences = new Map();
+  const { handle, states } = setup({ getPlayer: async id => player(id) }, { preferences });
+  const missing = command('profile');
+  await handle(missing);
+  assert.match(contents(missing), /\/set nickname:RoflikBEST/);
+  assert.equal(missing.calls[0][1].flags, MessageFlags.Ephemeral);
+
+  const bind = command('set', { nickname: 'Mint' });
+  await handle(bind);
+  assert.equal(bind.calls[0][1].flags, MessageFlags.Ephemeral);
+  assert.equal(preferences.get('author'), 1);
+  await handle(command('profile'));
+  await handle(command('player'));
+  await handle(command('profile', { player: 'two' }));
+  assert.deepEqual(states.map(({ id }) => id), [1, 1, 2]);
+  const stranger = interaction('command', { commandName: 'profile', owner: 'stranger' });
+  await handle(stranger);
+  assert.match(contents(stranger), /ещё не привязан/);
+});
+
+await test('nickname suggestions and unverified IDs preserve the existing binding', async () => {
+  const preferences = new Map([['author', 1]]);
+  const { handle } = setup({
+    resolve: async (kind, query) => query === '#42' ? [{ id: 42, name: '#42' }] :
+      [{ id: 2, name: 'Mint', suggested: true }, { id: 3, name: 'Minty' }],
+    getPlayer: async () => { throw Object.assign(new Error('Игрок не найден.'), { status: 404 }); },
+  }, { preferences });
+  const typo = command('set', { nickname: 'Mit' });
+  await handle(typo);
+  assert.match(contents(typo), /Mint.*#2/);
+  assert.equal(preferences.get('author'), 1);
+  const missing = command('set', { nickname: '#42' });
+  await handle(missing);
+  assert.match(contents(missing), /Игрок не найден/);
+  assert.equal(preferences.get('author'), 1);
+});
+
+await test('unlink buttons belong to their author and expire when the profile is rebound', async () => {
+  const preferences = new Map([['author', 1]]);
+  const { handle } = setup({ getPlayer: async id => player(id) }, { preferences });
+  const unlinkButton = async () => {
+    const settings = command('set');
+    await handle(settings);
+    const payload = settings.calls[0][1];
+    assert.match(payload.content, /#1/);
+    assert.equal(payload.flags, MessageFlags.Ephemeral);
+    return payload.components[0].toJSON().components[0].custom_id;
+  };
+  const old = await unlinkButton();
+  await handle(command('set', { nickname: 'Mint' }));
+  await handle(interaction('button', { customId: old }));
+  assert.equal(preferences.get('author'), 1);
+  const current = await unlinkButton();
+  await handle(interaction('button', { customId: current, owner: 'stranger' }));
+  assert.equal(preferences.get('author'), 1);
+  const unlink = interaction('button', { customId: current });
+  await handle(unlink);
+  assert.equal(contents(unlink), 'Профиль отвязан.');
+  assert.equal(preferences.has('author'), false);
+});
 
 await test('slow profile and button edits show loading first, then replace the entire container', async () => {
   const { handle } = setup({}, {
@@ -100,16 +164,84 @@ await test('upserts only the bot commands in the selected scope', async () => {
   const manager = {
     fetch: async options => {
       assert.equal(options.guildId, 'server');
-      return [{ name: 'ping', type: 1, equals: () => true }, { name: 'help', type: 1, id: 'help-id', equals: () => false },
+      return [{ name: 'unrelated', type: 1, equals: () => true }, { name: 'help', type: 1, id: 'help-id', equals: () => false },
         { name: 'profile', type: 2, equals: () => assert.fail('Message and user commands are out of scope') }];
     },
     create: async (data, guild) => { created.push([data.name, guild]); },
     edit: async (id, data, guild) => { updated.push([id, data.name, guild]); },
   };
   await registerCommands({ application: { commands: manager } }, 'server');
-  assert.deepEqual(created.map(([name]) => name), ['profile', 'player', 'progress', 'finishes', 'compare', 'clan', 'top', 'map', 'daily', 'servers']);
+  assert.deepEqual(created.map(([name]) => name), ['set', 'profile', 'player', 'progress', 'finishes', 'compare', 'clan', 'top', 'map', 'daily', 'servers']);
   assert.ok(created.every(([, guild]) => guild === 'server'));
   assert.deepEqual(updated, [['help-id', 'help', 'server']]);
+});
+
+await test('help lists all registered command paths, renders once and returns from a shortcut', async () => {
+  const paths = commands.flatMap(({ name, options }) => {
+    const subcommands = options?.filter(option => option.type === 1) ?? [];
+    return subcommands.length ? subcommands.map(sub => `/${name} ${sub.name}`) : ['/' + name];
+  });
+  assert.deepEqual(guide.commands.map(item => item.usage).sort(), paths.sort());
+  const rendered = [];
+  const { handle, states } = setup({}, { render: async model => {
+    rendered.push(model.view);
+    return Buffer.from('mock PNG');
+  } });
+  const first = command('help');
+  await handle(first);
+  assert.deepEqual(states, []);
+  assert.equal(children(first.calls.at(-1)[1])[0].type, ComponentType.MediaGallery);
+  const daily = interaction('button', { customId: component(first, 'daily') });
+  await handle(daily);
+  const back = interaction('button', { customId: component(daily, 'back') });
+  await handle(back);
+  assert.ok(component(back, 'servers'));
+  assert.deepEqual(rendered, ['help', 'daily']);
+});
+
+await test('help falls back to a readable guide and retries the render after a failure', async () => {
+  let attempts = 0;
+  const { handle } = setup({}, { render: async () => {
+    if (++attempts === 1) throw new Error('offline');
+    return Buffer.from('mock PNG');
+  } });
+  const first = command('help');
+  await handle(first);
+  assert.match(contents(first), /\/profile player:RoflikBEST/);
+  assert.doesNotMatch(contents(first), /\/ping/);
+  await handle(command('help'));
+  assert.equal(attempts, 2);
+});
+
+await test('a confident correction shows a notice with the real profile and preserves its navigation', async () => {
+  const service = createService(async (path, params) => {
+    if (path === '/players/search') return params.q === 'RoflikBe' ? [{ id: 11, username: 'RoflikBEST' }] : [];
+    if (path === '/players/11') return { id: 11, username: 'RoflikBEST' };
+    throw new Error('Unexpected request');
+  });
+  const handle = createHandler({ service, render: async () => Buffer.from('mock PNG') });
+  const first = command('profile', { player: 'Roflik Besed' });
+  await handle(first);
+  assert.match(contents(first), /Возможно, вы имели в виду \*\*RoflikBEST\*\*/);
+  assert.equal(children(first.calls.at(-1)[1])[1].type, ComponentType.MediaGallery);
+  const progress = interaction('button', { customId: component(first, 'progress') });
+  await handle(progress);
+  assert.doesNotMatch(contents(progress), /Возможно/);
+  const exact = command('profile', { player: '#11' });
+  await handle(exact);
+  assert.doesNotMatch(contents(exact), /Возможно/);
+});
+
+await test('ambiguous corrections ask for a choice before loading the player', async () => {
+  const { handle, states } = setup({
+    resolve: async () => [{ id: 1, name: 'First', suggested: true }, { id: 2, name: 'Second', suggested: true }],
+  });
+  const first = command('profile', { player: 'typo' });
+  await handle(first);
+  assert.match(contents(first), /Возможно, вы имели в виду/);
+  assert.deepEqual(states, []);
+  await handle(interaction('select', { customId: component(first, 'select'), values: ['1'] }));
+  assert.equal(states[0].id, 2);
 });
 
 await test('defers before loading, preserves numeric usernames and gives a safe text fallback', async () => {
