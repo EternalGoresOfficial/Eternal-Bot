@@ -10,12 +10,17 @@ head_sha() {
   timeout 30 git ls-remote --exit-code "$origin" refs/heads/main | cut -f1
 }
 
+# Git repositories may use SHA-1 or SHA-256 object IDs.
+valid_sha() {
+  [[ $1 =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+}
+
 sha=$(head_sha)
-[[ $sha =~ ^[0-9a-f]{40}$ ]] || exit 1
+valid_sha "$sha" || { echo "Invalid main revision" >&2; exit 1; }
 previous=
 if [[ -f current ]]; then
   previous=$(<current)
-  [[ $previous =~ ^[0-9a-f]{40}$ ]] || exit 1
+  valid_sha "$previous" || { echo "Invalid current revision" >&2; exit 1; }
   if [[ $sha == "$previous" ]]; then exit 0; fi
 fi
 
