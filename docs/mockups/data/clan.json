@@ -1,0 +1,90 @@
+{
+  "clan": {
+    "id": 16,
+    "name": "Anthropic",
+    "tag": "Anthropic",
+    "rank": 81,
+    "weekly_rank": 81,
+    "owner_username": "RoflikBEST",
+    "member_count": 7,
+    "max_members": 40,
+    "total_points": 458,
+    "total_finishes": 79,
+    "weekly_points": 0
+  },
+  "members": [
+    {
+      "username": "RoflikBEST",
+      "points": 345,
+      "total_finishes": 56,
+      "role": "owner"
+    },
+    {
+      "username": "Nightamy_",
+      "points": 59,
+      "total_finishes": 7,
+      "role": "member"
+    },
+    {
+      "username": "dunn",
+      "points": 28,
+      "total_finishes": 10,
+      "role": "member"
+    },
+    {
+      "username": "quomy",
+      "points": 12,
+      "total_finishes": 2,
+      "role": "member"
+    },
+    {
+      "username": "emou1t",
+      "points": 12,
+      "total_finishes": 2,
+      "role": "member"
+    },
+    {
+      "username": "Denysius",
+      "points": 1,
+      "total_finishes": 1,
+      "role": "member"
+    },
+    {
+      "username": "aimware",
+      "points": 1,
+      "total_finishes": 1,
+      "role": "member"
+    }
+  ],
+  "stats": {
+    "total_points": 458,
+    "total_finishes": 79,
+    "member_count": 7,
+    "avg_points_per_member": 65.43,
+    "weekly_points": 0,
+    "points_gained_this_week": 0,
+    "points_gained_this_month": 1,
+    "top_members": [
+      {
+        "username": "RoflikBEST",
+        "points": 345
+      },
+      {
+        "username": "Nightamy_",
+        "points": 59
+      },
+      {
+        "username": "dunn",
+        "points": 28
+      },
+      {
+        "username": "emou1t",
+        "points": 12
+      },
+      {
+        "username": "quomy",
+        "points": 12
+      }
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+// Offline end-to-end rendering check. No Discord client, API or .env needed.
+import assert from 'node:assert/strict';
+import { createRenderer } from '../src/render.js';
+
+const player = {
+  id: 1, username: 'Тестовый игрок', points: 320, epoints: 10, maps_completed: 8,
+  rank: 100, online: null, playtime: { time_ms: 7240000 }, clan: { id: 1, tag: 'EG' },
+  difficulties: ['Easy', 'Main', 'Hard', 'Insane', 'Extreme', 'Jet', 'Solo', 'Mods']
+    .map(difficulty => ({ difficulty, completed: 1, total: 10 })),
+};
+const other = { ...player, id: 2, username: 'Другой игрок', clan: null };
+const map = { id: 1, name: 'Карта', author: 'Автор', difficulty: 'Easy', stars: 2, points: 5, finishes: 0 };
+const clan = { id: 1, name: 'Пример', owner_username: player.username, member_count: 7, max_members: 10 };
+const items = Array.from({ length: 7 }, (_, index) => ({
+  ...player, ...map, id: index + 1, rank: index + 1, role: index ? 'member' : 'owner',
+  time_ms: 82010, finished_at: '2026-10-12', tag: 'EG', members: 2,
+  map: map.name, location: 'eu:ru', online: 2, max_players: 64,
+}));
+const cases = [
+  { view: 'profile', player }, { view: 'profile', player: other },
+  { view: 'progress', player }, { view: 'compare', player, other },
+  { view: 'finishes', player, items: items.slice(0, 4) },
+  { view: 'finishes', page: 2, player, items: [] },
+  { view: 'points', mode: 'epoints', items: items.slice(0, 6) },
+  { view: 'clans', mode: 'weekly', items: items.slice(0, 6) },
+  { view: 'map', map, record: null }, { view: 'daily', map, date: '2026-10-12' },
+  { view: 'clan', clan, items }, { view: 'members', clan, items, sort: 'points' },
+  { view: 'servers', items: items.slice(0, 5), total: 7, online: 14 },
+];
+
+const renderer = createRenderer();
+try {
+  for (const model of cases) {
+    const png = await renderer.render({ page: 1, ...model });
+    assert.ok(Buffer.isBuffer(png) && png.length > 10_000 && png.length < 10 * 1024 ** 2);
+    assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a');
+    assert.ok(png.readUInt32BE(16) >= 1800 && png.readUInt32BE(20) >= 1000);
+    console.log(model.view, png.length, 'bytes');
+  }
+} finally {
+  await renderer.close();
+}

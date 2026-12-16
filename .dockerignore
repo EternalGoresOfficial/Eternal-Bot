@@ -3,4 +3,12 @@
 !package-lock.json
 !src/
 !src/**
+!docs/
+!docs/mockups/
+!docs/mockups/*.css
+!docs/mockups/lens.js
+!docs/mockups/assets/
+!docs/mockups/assets/*.woff2
+!docs/mockups/assets/icons.json
+!docs/mockups/assets/*-license.txt
 **/.env*

@@ -1,0 +1,52 @@
+{
+  "himalaya": {
+    "id": 402,
+    "name": "Himalaya",
+    "difficulty": "Mods",
+    "points": 32,
+    "stars": 5,
+    "author": "Brokecdx",
+    "released_at": "2019-08-08",
+    "length_label": null,
+    "server_type": null,
+    "finishes": 355,
+    "thumb_url": "/api/maps/402/thumb?v=ab0a9d4a36e9",
+    "file_sha256": null,
+    "file_size": null
+  },
+  "daily": {
+    "date": "2026-12-16",
+    "reason": "new",
+    "map": {
+      "id": 15458,
+      "name": "Crown_Chase",
+      "difficulty": "Insane",
+      "points": 42,
+      "stars": 3,
+      "author": "Garfull",
+      "released_at": "2026-12-15",
+      "length_label": null,
+      "server_type": "insane",
+      "finishes": 0,
+      "thumb_url": "/api/maps/15458/thumb?v=6a28c59627b6",
+      "file_sha256": "9f4c5a0c22ccb4c9dc88b48595c5e305703deede390f7b1a04c39a99f9fab5c1",
+      "file_size": 834749
+    }
+  },
+  "solo": {
+    "items": [
+      {
+        "replay_path": null,
+        "id": 194,
+        "username": "w3st",
+        "rank": 1,
+        "time_ms": 192980,
+        "finished_at": "2026-12-08T11:21:53Z",
+        "clan_tag": "Team-11",
+        "strict_solo": false,
+        "avatar_url": "/static/avatars/fe5cbdc181754f9987f44b90373c96cc.webp",
+        "has_replay": false
+      }
+    ]
+  }
+}

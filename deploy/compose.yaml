@@ -9,9 +9,11 @@ services:
     init: true
     restart: unless-stopped
     cpus: 0.50
-    mem_limit: 256m
-    pids_limit: 64
+    mem_limit: 768m
+    pids_limit: 192
     read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     logging:

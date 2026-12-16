@@ -1,0 +1,129 @@
+{
+  "points": [
+    {
+      "id": 2888,
+      "username": "eptr",
+      "rank": 1,
+      "points": 25179,
+      "epoints": 1464,
+      "weekly_points": 0,
+      "maps_completed": 1079,
+      "clan": {
+        "id": 39,
+        "tag": "|*KoB*|"
+      }
+    },
+    {
+      "id": 4603,
+      "username": "YouYoBa",
+      "rank": 2,
+      "points": 22840,
+      "epoints": 929,
+      "weekly_points": 0,
+      "maps_completed": 1041,
+      "clan": {
+        "id": 127,
+        "tag": "Team-11"
+      }
+    },
+    {
+      "id": 3632,
+      "username": "itachi",
+      "rank": 3,
+      "points": 22755,
+      "epoints": 1233,
+      "weekly_points": 0,
+      "maps_completed": 1014,
+      "clan": {
+        "id": 39,
+        "tag": "|*KoB*|"
+      }
+    },
+    {
+      "id": 670,
+      "username": "Zyn",
+      "rank": 4,
+      "points": 22004,
+      "epoints": 1047,
+      "weekly_points": 0,
+      "maps_completed": 1020,
+      "clan": {
+        "id": 93,
+        "tag": "World-34"
+      }
+    },
+    {
+      "id": 194,
+      "username": "w3st",
+      "rank": 5,
+      "points": 21798,
+      "epoints": 972,
+      "weekly_points": 0,
+      "maps_completed": 1019,
+      "clan": {
+        "id": 127,
+        "tag": "Team-11"
+      }
+    },
+    {
+      "id": 78,
+      "username": "Yaposhka涙",
+      "rank": 6,
+      "points": 21482,
+      "epoints": 1096,
+      "weekly_points": 0,
+      "maps_completed": 1006,
+      "clan": null
+    }
+  ],
+  "clans": [
+    {
+      "id": 127,
+      "name": "Team 11",
+      "tag": "Team-11",
+      "rank": 1,
+      "members": 31,
+      "points": 325767
+    },
+    {
+      "id": 93,
+      "name": "𝐖𝐨𝐫𝐥𝐝-𝟑𝟒",
+      "tag": "World-34",
+      "rank": 2,
+      "members": 54,
+      "points": 235318
+    },
+    {
+      "id": 12,
+      "name": "Eternity",
+      "tag": "Eternɪ♱y",
+      "rank": 3,
+      "members": 35,
+      "points": 214888
+    },
+    {
+      "id": 56,
+      "name": "Воздуханы",
+      "tag": "Boздyх",
+      "rank": 4,
+      "members": 23,
+      "points": 147437
+    },
+    {
+      "id": 41,
+      "name": "S+ Nation",
+      "tag": "S+",
+      "rank": 5,
+      "members": 6,
+      "points": 108568
+    },
+    {
+      "id": 39,
+      "name": "King Of Bot",
+      "tag": "|*KoB*|",
+      "rank": 6,
+      "members": 7,
+      "points": 108406
+    }
+  ]
+}

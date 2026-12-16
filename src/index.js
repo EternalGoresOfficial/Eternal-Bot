@@ -1,7 +1,10 @@
 import { loadEnvFile } from 'node:process';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { readConfig } from './config.js';
-import { handleInteraction, registerPing } from './ping.js';
+import { createApi } from './api.js';
+import { createService } from './service.js';
+import { createRenderer } from './render.js';
+import { createHandler, registerCommands } from './discord/index.js';
 
 async function main() {
   try {
@@ -23,7 +26,15 @@ async function main() {
     return;
   }
 
-  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  const client = new Client({
+    intents: [GatewayIntentBits.Guilds],
+    allowedMentions: { parse: [] },
+  });
+  const renderer = createRenderer();
+  const handleInteraction = createHandler({
+    service: createService(createApi()),
+    render: renderer.render,
+  });
   let stopping = false;
 
   async function stop(exitCode = 0) {
@@ -33,9 +44,9 @@ async function main() {
     stopping = true;
     process.exitCode = exitCode;
     try {
-      await client.destroy();
+      await Promise.all([client.destroy(), renderer.close()]);
     } catch {
-      console.error('Could not close the Discord connection.');
+      console.error('Could not close the Discord connection or the card renderer.');
       process.exitCode = 1;
     }
   }
@@ -45,10 +56,10 @@ async function main() {
 
   client.once(Events.ClientReady, async (readyClient) => {
     try {
-      await registerPing(readyClient, config.guildId);
+      await registerCommands(readyClient, config.guildId);
       console.log('Eternal Gores bot is ready.');
     } catch {
-      console.error('Could not register /ping with Discord.');
+      console.error('Could not register commands with Discord.');
       await stop(1);
     }
   });
@@ -57,7 +68,7 @@ async function main() {
     try {
       await handleInteraction(interaction);
     } catch {
-      console.error('Could not reply to /ping.');
+      console.error('Could not process Discord interaction.');
     }
   });
 

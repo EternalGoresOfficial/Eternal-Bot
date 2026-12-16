@@ -1,0 +1,350 @@
+{
+  "servers": [
+    {
+      "name": "EGO | GER #0 | AUTH SERVER [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Dandelinux",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #1 | Extreme Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "KrumpleeLand",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #2 | Insane Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Eating_Hooks",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #3 | Solo Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "melange",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #4 | Insane Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Tomahawk",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #5 | Insane Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Ephemeral",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #6 | Main Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "2026",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #7 | Insane Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Agony",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #8 | Insane Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "dark",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #9 | Insane Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "ACID",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #10 | Easy Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Nightingale",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #11 | Hard Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Gradzes",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #12 | Hard Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Toxina2",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #13 | Main Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "2026",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #14 | Extreme Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Ssor4Toji",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #15 | Extreme Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "poyoyo",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #16 | 128P | Mods Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Q-Dummy-Drag1",
+      "online": 0,
+      "max_players": 128,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #17 | 128P | Main Gores [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Koggers",
+      "online": 0,
+      "max_players": 128,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | GER | #18 | Eternal Practice [eternal-gores.com]",
+      "location": "eu:de",
+      "map": "Eternal Practice",
+      "online": 0,
+      "max_players": 67,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "EGO | RUS #0 | AUTH SERVER [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Dandelinux",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #1 | Main Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Afternight",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #2 | Main Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Afternight",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #3 | Solo Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Around",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #4 | Hard Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "7DeadlySins",
+      "online": 22,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #5 | Insane Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Asunder",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #6 | Insane Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Mixi4Rouz",
+      "online": 5,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #7 | Insane Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Gores_of_Spades",
+      "online": 4,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #8 | Hard Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "azra",
+      "online": 1,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #9 | Insane Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "DragonLore",
+      "online": 2,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #10 | Main Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Arena",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #11 | Insane Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Mixi4Rouz",
+      "online": 2,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #12 | Insane Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "bzw7",
+      "online": 1,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #13 | Hard Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Aqua",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #14 | Extreme Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "BBB",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #15 | Insane Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "kakdela",
+      "online": 1,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #17 | 128P | Insane Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "iCe-Ice",
+      "online": 0,
+      "max_players": 128,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #18 | 128P | Hard Gores [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Mechanica_II",
+      "online": 0,
+      "max_players": 128,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | RUS | #19 | Eternal Practice [eternal-gores.com]",
+      "location": "eu:ru",
+      "map": "Eternal Practice",
+      "online": 2,
+      "max_players": 67,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "EGO | USA/SEA | #0 | AUTH SERVER [eternal-gores.com]",
+      "location": "na:us",
+      "map": "Sunshine",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | USA/SEA | #1 | Hard Gores [eternal-gores.com]",
+      "location": "na:us",
+      "map": "Mainiac",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | USA/SEA | #2 | Insane Gores [eternal-gores.com]",
+      "location": "na:us",
+      "map": "TRILOG1A",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | USA/SEA | #3 | Extreme Gores [eternal-gores.com]",
+      "location": "na:us",
+      "map": "Corrupted_Extreme",
+      "online": 0,
+      "max_players": 64,
+      "game_type": "E-Gores"
+    },
+    {
+      "name": "[A] EGO | USA/SEA | #4 | Eternal Practice [eternal-gores.com]",
+      "location": "na:us",
+      "map": "Eternal Practice",
+      "online": 0,
+      "max_players": 67,
+      "game_type": "E-Gores"
+    }
+  ],
+  "total": 40,
+  "spectators": 2
+}

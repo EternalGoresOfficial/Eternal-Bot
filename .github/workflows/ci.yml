@@ -30,3 +30,10 @@ jobs:
           docker build \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --tag "eternal-bot:${GITHUB_SHA}" .
+      - name: Render all card layouts offline in the production image
+        run: |
+          docker run --rm --init --network none --read-only \
+            --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 \
+            --memory 768m --pids-limit 192 --cap-drop ALL --security-opt no-new-privileges:true \
+            -v "$PWD/scripts:/app/scripts:ro" \
+            "eternal-bot:${GITHUB_SHA}" node scripts/check-cards.js

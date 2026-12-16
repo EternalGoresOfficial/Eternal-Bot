@@ -1,0 +1,226 @@
+{
+  "one": {
+    "id": 11,
+    "username": "RoflikBEST",
+    "rank": 1074,
+    "points": 345,
+    "epoints": 21,
+    "weekly_points": 0,
+    "maps_completed": 56,
+    "clan": {
+      "id": 16,
+      "tag": "Anthropic"
+    },
+    "difficulties": [
+      {
+        "difficulty": "Easy",
+        "completed": 25,
+        "total": 34
+      },
+      {
+        "difficulty": "Main",
+        "completed": 19,
+        "total": 342
+      },
+      {
+        "difficulty": "Hard",
+        "completed": 1,
+        "total": 324
+      },
+      {
+        "difficulty": "Insane",
+        "completed": 1,
+        "total": 260
+      },
+      {
+        "difficulty": "Extreme",
+        "completed": 0,
+        "total": 67
+      },
+      {
+        "difficulty": "Jet",
+        "completed": 5,
+        "total": 22
+      },
+      {
+        "difficulty": "Solo",
+        "completed": 4,
+        "total": 39
+      },
+      {
+        "difficulty": "Mods",
+        "completed": 1,
+        "total": 39
+      }
+    ],
+    "playtime_ms": 288719000,
+    "streak": {
+      "current": 0,
+      "best": 1,
+      "done_today": false,
+      "badge": false
+    },
+    "top_achievement": {
+      "map_id": 402,
+      "name": "Himalaya",
+      "difficulty": "Mods",
+      "time_ms": 2502840,
+      "points": 32,
+      "rank": 268,
+      "team": false
+    }
+  },
+  "two": {
+    "id": 3,
+    "username": "sneznyyy",
+    "rank": 150,
+    "points": 6830,
+    "epoints": 557,
+    "weekly_points": 0,
+    "maps_completed": 389,
+    "clan": {
+      "id": 12,
+      "tag": "Eternɪ♱y"
+    },
+    "difficulties": [
+      {
+        "difficulty": "Easy",
+        "completed": 33,
+        "total": 34
+      },
+      {
+        "difficulty": "Main",
+        "completed": 132,
+        "total": 342
+      },
+      {
+        "difficulty": "Hard",
+        "completed": 97,
+        "total": 324
+      },
+      {
+        "difficulty": "Insane",
+        "completed": 88,
+        "total": 260
+      },
+      {
+        "difficulty": "Extreme",
+        "completed": 9,
+        "total": 67
+      },
+      {
+        "difficulty": "Jet",
+        "completed": 9,
+        "total": 22
+      },
+      {
+        "difficulty": "Solo",
+        "completed": 17,
+        "total": 39
+      },
+      {
+        "difficulty": "Mods",
+        "completed": 4,
+        "total": 39
+      }
+    ],
+    "playtime_ms": 608023000,
+    "streak": {
+      "current": 1,
+      "best": 2,
+      "done_today": true,
+      "badge": false
+    },
+    "top_achievement": {
+      "map_id": 771,
+      "name": "Square_of_Gores_2",
+      "difficulty": "Insane",
+      "time_ms": 10798100,
+      "points": 73,
+      "rank": 72,
+      "team": false
+    }
+  },
+  "finishes": [
+    {
+      "name": "Savannux",
+      "difficulty": "Easy",
+      "rank": 2329,
+      "time_ms": 78200,
+      "finished_at": "2026-12-01T06:55:55Z",
+      "map_id": 731,
+      "team": false,
+      "replay_path": "/replay/11/731/78200"
+    },
+    {
+      "name": "Bushes",
+      "difficulty": "Easy",
+      "rank": 18,
+      "time_ms": 83860,
+      "finished_at": "2026-11-21T21:21:52Z",
+      "map_id": 111,
+      "team": true,
+      "replay_path": "/replay/11/111/83860"
+    },
+    {
+      "name": "MinTurquoise",
+      "difficulty": "Main",
+      "rank": 8,
+      "time_ms": 487900,
+      "finished_at": "2026-11-12T20:33:13Z",
+      "map_id": 507,
+      "team": true,
+      "replay_path": null
+    },
+    {
+      "name": "Mixi4Rouz",
+      "difficulty": "Insane",
+      "rank": null,
+      "time_ms": 959740,
+      "finished_at": "2026-07-24T23:38:36Z",
+      "map_id": 529,
+      "team": true,
+      "replay_path": null
+    },
+    {
+      "name": "always green",
+      "difficulty": "Jet",
+      "rank": 345,
+      "time_ms": 54340,
+      "finished_at": "2026-05-29T13:57:27Z",
+      "map_id": 4796,
+      "team": false,
+      "replay_path": null
+    },
+    {
+      "name": "MyBigEgo",
+      "difficulty": "Jet",
+      "rank": 208,
+      "time_ms": 38320,
+      "finished_at": "2026-05-29T11:19:40Z",
+      "map_id": 4795,
+      "team": false,
+      "replay_path": null
+    },
+    {
+      "name": "JETT",
+      "difficulty": "Jet",
+      "rank": 61,
+      "time_ms": 78360,
+      "finished_at": "2026-05-25T06:33:43Z",
+      "map_id": 4302,
+      "team": false,
+      "replay_path": null
+    },
+    {
+      "name": "night view",
+      "difficulty": "Jet",
+      "rank": 37,
+      "time_ms": 2872560,
+      "finished_at": "2026-05-25T05:50:51Z",
+      "map_id": 4308,
+      "team": false,
+      "replay_path": null
+    }
+  ]
+}
