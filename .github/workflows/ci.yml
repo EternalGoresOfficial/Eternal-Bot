@@ -20,35 +20,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: docker build --tag eternal-bot:ci .
-
-  publish:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'EternalGoresOfficial/Eternal-Bot'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: ghcr-main
-      queue: max
-    permissions:
-      contents: read
-      packages: write
-    env:
-      IMAGE: ghcr.io/eternalgoresofficial/eternal-bot
-    steps:
-      - uses: actions/checkout@v6
-      - name: Build and publish image
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: bash -n deploy/update.sh
+      - name: Validate isolated Compose project
+        run: |
+          cp .env.example deploy/bot.env
+          ETERNAL_BOT_IMAGE="eternal-bot:${GITHUB_SHA}" docker compose -f deploy/compose.yaml config -q
+      - name: Build container image
         run: |
           docker build \
-            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            --tag "${IMAGE}:${GITHUB_SHA}" --tag "${IMAGE}:main" .
-          remote_main=$(git ls-remote origin refs/heads/main)
-          if [[ "${remote_main%%$'\t'*}" != "$GITHUB_SHA" ]]; then
-            echo "main advanced before publication"
-            exit 0
-          fi
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "${IMAGE}:${GITHUB_SHA}"
-          docker push "${IMAGE}:main"
+            --tag "eternal-bot:${GITHUB_SHA}" .

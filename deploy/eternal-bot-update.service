@@ -1,10 +1,10 @@
 [Unit]
 Description=Update the Eternal Bot container
-Requires=docker.service
 After=docker.service network-online.target
-Wants=network-online.target
 
 [Service]
 Type=oneshot
 WorkingDirectory=/opt/eternal-bot
-ExecStart=/usr/bin/docker compose up -d --pull always
+Environment=DOCKER_CONFIG=/opt/eternal-bot/docker-config
+TimeoutStartSec=10min
+ExecStart=/bin/bash /opt/eternal-bot/update.sh

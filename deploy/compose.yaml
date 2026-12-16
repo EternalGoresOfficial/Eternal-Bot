@@ -1,7 +1,21 @@
+name: eternal-bot
+
 services:
   bot:
-    image: ${ETERNAL_BOT_IMAGE:-ghcr.io/eternalgoresofficial/eternal-bot:main}
+    image: ${ETERNAL_BOT_IMAGE:?Set ETERNAL_BOT_IMAGE to a local eternal-bot image tag}
+    pull_policy: never
     env_file:
       - bot.env
     init: true
     restart: unless-stopped
+    cpus: 0.50
+    mem_limit: 256m
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging:
+      driver: local
+      options:
+        max-size: 5m
+        max-file: '2'
