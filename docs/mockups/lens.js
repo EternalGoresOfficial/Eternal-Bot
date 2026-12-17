@@ -77,18 +77,18 @@ if(second){
    const luma=(.2126*colors[k]+.7152*colors[k+1]+.0722*colors[k+2])*light;
    const excess=Math.max(0,luma-82);
    const compression=excess/(excess+22);
-   const gain=light*(1-shoulder*excess*compression/Math.max(1,luma))*.88;
+   const gain=light*(1-shoulder*excess*compression/Math.max(1,luma))*.80;
    for(let ch=0;ch<3;ch++)colors[k+ch]*=gain;
  }
  paint.putImageData(image,0,0);
  ctx.drawImage(composition,0,0);
- ctx.filter='blur(3px)';
+ ctx.filter='blur(5px)';
  ctx.drawImage(composition,0,0);
  ctx.filter='none';
  const soft=ctx.getImageData(0,0,W,H).data;
  out.set(colors);
  for(let k=0;k<out.length;k+=4){
-   for(let ch=0;ch<3;ch++)out[k+ch]+=(soft[k+ch]-colors[k+ch])*.28;
+   for(let ch=0;ch<3;ch++)out[k+ch]+=(soft[k+ch]-colors[k+ch])*.43;
  }
  const sample=(x,y)=>(Math.min(H-1,Math.max(0,Math.round(y)))*W+
                        Math.min(W-1,Math.max(0,Math.round(x))))*4;
@@ -153,7 +153,7 @@ if(second){
        const ray=Math.asin(sine)-Math.asin(sine/1.49);
        const shift=Math.tan(ray)*bevel*2.5;
        const off=sample(x-nx*shift+tiltX,y-ny*shift+tiltY);
-       const blurMix=.54+.12*corner-.35*smooth(near);
+       const blurMix=.69+.12*corner-.35*smooth(near);
        const transmission=1+rotation*facetWeight*.075;
        let shine=0;
        if(near>0){
