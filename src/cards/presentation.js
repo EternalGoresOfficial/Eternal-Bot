@@ -1,24 +1,7 @@
 export const presentationCss = `
 #card:is(.profile,.progressPage,.comparePage,.finishPage,.topPage,.clanPage,.membersPage,.mapPage,.serversPage) .pane {
-  background:linear-gradient(140deg,#19191949,#10101077);
   text-shadow:0 .12cqw .38cqw #080808cc;
 }
-#card .pane:is(.person,.gauge,.live) {
-  background:linear-gradient(145deg,#21212142,#10101089);
-}
-#card .pane:is(.headband,.serverList,.runList,.lower,.memberList) {
-  background:linear-gradient(145deg,#1d1d1d85,#1010109c);
-}
-#card .pane:is(.last,.winner.w1) {
-  background:linear-gradient(140deg,#4141414f,#18181882);
-}
-#card .wallet,#card .clanFacts>div{
-  background:linear-gradient(120deg,#09090944,#1010107a);
-  box-shadow:inset 0 .12cqw .2cqw #0606065c,0 .11cqw .12cqw #ffffff35
-}
-#card .ring>div{background:radial-gradient(ellipse at 30% -10%,#4a4a4a,#151515 85%)}
-#card .duelist .rankmedal,#card .clanRoster li span{background:#16161670}
-#card .member.ownerRow{background:#ffffff22}
 #card [data-fit]{min-width:0;max-width:100%;overflow:hidden;white-space:nowrap}
 #card [data-fit] em{font-size:.86em}
 #card .headband{gap:1.6cqw}

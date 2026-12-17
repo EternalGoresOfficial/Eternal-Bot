@@ -35,15 +35,12 @@ export function guide(model, esc, icon) {
 }
 
 export const guideCss = `
-#card.helpPage{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:8.7cqw minmax(0,1fr) 8.6cqw;background:#191919}
+#card.helpPage{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:8.7cqw minmax(0,1fr) 8.6cqw}
 #card .helpHeader,#card .helpFooter{grid-column:1/-1}
-#card .helpHeader{
-  gap:1.55cqw;padding:0 2cqw;
-  background:radial-gradient(ellipse at 2% 15%,#ffffff22,transparent 58%),linear-gradient(105deg,#0002,#0004);
-}
+#card .helpHeader{gap:1.55cqw;padding:0 2cqw}
 .helpEmblem{
   display:grid;place-items:center;width:5.5cqw;height:5.5cqw;flex:none;border-radius:1.45cqw;color:#f5f5f5;
-  border:1px solid #ffffff72;background:linear-gradient(135deg,#ffffff46,#0003 65%,#ffffff25);
+  border:1px solid #ffffff72;
   box-shadow:inset 0 0 .45cqw #fff4,0 .3cqw .7cqw #0008;
 }
 .helpEmblem svg{width:3.1cqw;height:3.1cqw;stroke:url(#chrome)}
@@ -51,7 +48,7 @@ export const guideCss = `
 .helpHeader .brand{font-size:1.15cqw;color:#dbe8ff}
 .helpShortcut{margin-left:auto;display:flex;align-items:center;gap:.8cqw;max-width:41%;color:#e3e7f2;font-size:1.5cqw}
 .helpShortcut span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#card .helpGroup{display:flex;flex-direction:column;align-items:stretch;padding:1.25cqw 1.35cqw;background:#0002}
+#card .helpGroup{display:flex;flex-direction:column;align-items:stretch;padding:1.25cqw 1.35cqw}
 .helpGroup:nth-of-type(4){--help-accent:#c9f3ea}
 .helpGroup:nth-of-type(3){--help-accent:#dcd0ff}
 .helpGroup:nth-of-type(2){--help-accent:#ffe0b6}
@@ -62,10 +59,10 @@ export const guideCss = `
 .helpGroup dt{display:flex;gap:.65cqw;align-items:center}
 .helpGroup code,.helpFooter code,.helpShortcut code{font-family:Jet,monospace;font-weight:650;font-size:1.6cqw;white-space:nowrap}
 .helpGroup code{line-height:1.06}
-.helpGroup small{font:500 1.16cqw/1.2 Jet,monospace;padding:.05cqw .45cqw;border:.1cqw solid #ffffff45;border-radius:.42cqw;color:#dde7ff;background:#0004}
+.helpGroup small{font:500 1.16cqw/1.2 Jet,monospace;padding:.05cqw .45cqw;border:.1cqw solid #ffffff45;border-radius:.42cqw;color:#dde7ff}
 .helpGroup dd{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e3e7f2;font-size:1.45cqw;font-weight:550;line-height:1.12}
 .helpPermission{position:absolute;inset:auto 1.35cqw 1.25cqw;margin:0;color:#c9f3ea;font-size:1.42cqw;line-height:1.2}
-#card.helpPage .helpFooter{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);padding:0 1.45cqw;gap:1.3cqw;background:#0003;font-size:1.65cqw}
+#card.helpPage .helpFooter{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);padding:0 1.45cqw;gap:1.3cqw;font-size:1.65cqw}
 .helpFooter>div>span{color:#e1e9fa}
 .helpFooter small,.helpFooter small code{font-size:1.43cqw;color:#d9e3f7}
 .helpFooter>div{display:grid;grid-template-columns:minmax(0,1fr);gap:.43cqw;min-width:0}
@@ -74,5 +71,5 @@ export const guideCss = `
 .helpFooter>div>div code{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .helpFooter>div>div code+svg+code{flex:none}
 .helpFooter svg{color:#cfe4ff}
-.helpFooter>div>div code,.helpShortcut code{color:#edf3ff;background:#0005;border:1px solid #ffffff40;border-radius:.65cqw;padding:.42cqw .65cqw}
+.helpFooter>div>div code,.helpShortcut code{color:#edf3ff;border:1px solid #ffffff40;border-radius:.65cqw;padding:.42cqw .65cqw}
 `;

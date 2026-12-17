@@ -1,9 +1,9 @@
 export const dashboardCss = `
-#card.dashPage{grid-template:8.7cqw minmax(0,1fr) / minmax(0,1fr);background:#191919;--dash-accent:#a8e9ff;--dash-divider:#ffffff3a;--dash-list-rows:6}
-#card.dashPage .pane{background:linear-gradient(145deg,#0002,#0004);text-shadow:0 .13cqw .38cqw #000b}
-#card.dashPage .dashHead{grid-column:1/-1;gap:1.55cqw;padding:0 2cqw;background:radial-gradient(ellipse at 2% 15%,#ffffff22,transparent 58%),linear-gradient(105deg,#0002,#0004)}
+#card.dashPage{grid-template:8.7cqw minmax(0,1fr) / minmax(0,1fr);--dash-accent:#a8e9ff;--dash-divider:#ffffff3a;--dash-list-rows:6}
+#card.dashPage .pane{text-shadow:0 .13cqw .38cqw #000b}
+#card.dashPage .dashHead{grid-column:1/-1;gap:1.55cqw;padding:0 2cqw}
 .dashHead>div{min-width:0}
-.dashEmblem{display:grid;place-items:center;flex:none;width:5.5cqw;height:5.5cqw;border:1px solid #ffffff72;border-radius:1.45cqw;color:#f5f5f5;background:linear-gradient(135deg,#ffffff46,#0003 65%,#ffffff25);box-shadow:inset 0 0 .45cqw #fff4,0 .3cqw .7cqw #0008}
+.dashEmblem{display:grid;place-items:center;flex:none;width:5.5cqw;height:5.5cqw;border:1px solid #ffffff72;border-radius:1.45cqw;color:#f5f5f5;box-shadow:inset 0 0 .45cqw #fff4,0 .3cqw .7cqw #0008}
 .dashEmblem svg{width:3.1cqw;height:3.1cqw;stroke:url(#chrome)}
 .dashHead h1{margin:.12cqw 0 0;font-size:3.85cqw;line-height:1.08;letter-spacing:-.13cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dashHead .brand{font-size:1.15cqw;color:#dbe8ff}
@@ -25,7 +25,7 @@ export const dashboardCss = `
 .dashRows li>span{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dashRows li small{margin-top:.22cqw}
 .dashNumbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75cqw;min-height:0}
-.dashNumbers>div{border:1px solid #ffffff37;border-radius:1cqw;background:#0004;padding:.65cqw 1cqw;display:flex;flex-direction:column;justify-content:center;min-height:0}
+.dashNumbers>div{border:1px solid #ffffff37;border-radius:1cqw;padding:.65cqw 1cqw;display:flex;flex-direction:column;justify-content:center;min-height:0}
 .dashNumbers span{font-size:1.72cqw;color:#e1e9fa}
 .dashNumbers strong{font-size:3.2cqw;color:var(--dash-accent);margin-top:.26cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
 #card.homeDash{grid-template:8.7cqw repeat(3,minmax(0,1fr)) / repeat(2,minmax(0,1fr));--dash-list-rows:2}

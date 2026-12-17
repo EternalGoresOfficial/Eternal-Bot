@@ -1,28 +1,14 @@
-/* The Canvas handles refraction. These layers put a polish on the surface. */
-#card .pane, #card.comparePage .pane {
-  background:transparent;
+/* Canvas renders the glass. Keep the CSS accents close to its edges. */
+#card .pane {
   box-shadow:0 .35cqw .8cqw #02040e40, inset 0 0 .23cqw #ffffff2a;
   text-shadow:0 .14cqw .44cqw #040611ad;
 }
-#card .pane:after {
-  border:none;
-  background:linear-gradient(128deg,#ffffff0e,transparent 28% 78%,#ffffff0c);
-}
-#card .pane:before {
-  background:radial-gradient(17cqw circle at var(--x,-30cqw) var(--y,-30cqw),#ffffff30,transparent 90%);
-}
-#card .wallet, #card .clanFacts>div {
-  background:linear-gradient(120deg,#090b1644,#10121e7a);
-  box-shadow:inset 0 .12cqw .2cqw #0606155c,0 .11cqw .12cqw #ffffff35;
-}
-#card .winner.w1 {background:transparent}
-#card .pane.run:hover {background:#dce7ff10}
-#card .ring>div {background:radial-gradient(ellipse at 30% -10%,#454c68,#10111e 85%)}
+#card a.pane:hover:not(:focus-visible) {outline:1px solid #fff6;outline-offset:-1px}
 #card .over svg,.capLine svg {stroke:#e6eeff}
 #card .duelist .cmpAvatar {
   border-color:var(--glass-accent,#ddd);
   box-shadow:0 .5cqw 1.75cqw #0006,0 0 2cqw color-mix(in srgb,var(--glass-accent,#ddd),transparent 60%);
 }
-#card .duelist .rankmedal {background:#1012246b;color:var(--glass-accent,#ddd)}
+#card .duelist .rankmedal {color:var(--glass-accent,#ddd)}
 #card .mapBrand {text-shadow:0 .12cqw .47cqw #000b}
-#card .clanRoster li span {background:#15152580;border:1px solid #ffffff20}
+#card .clanRoster li span {border:1px solid #ffffff20}

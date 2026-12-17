@@ -67,7 +67,7 @@ footer{justify-content:space-between;font-size:1.44cqw}
 .clanOwner span,.clanOwner strong{display:block;line-height:1.35}
 .clanOwner span,.clanFacts span{font-size:1.55cqw;color:#e0e1ec}
 .clanFacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9cqw}
-.clanFacts>div{display:grid;gap:.45cqw;padding:1.2cqw;border-radius:1cqw;background:#0b0a143d;border:1px solid #fff2}
+.clanFacts>div{display:grid;gap:.45cqw;padding:1.2cqw;border-radius:1cqw;border:1px solid #fff2}
 .clanFacts strong{font-size:2.68cqw}
 .clanRosterTitle,.clanRoster li{display:flex;align-items:center;gap:1.05cqw}
 .clanRosterTitle{justify-content:space-between;padding-bottom:.9cqw;border-bottom:1px solid #fff4}
@@ -75,14 +75,19 @@ footer{justify-content:space-between;font-size:1.44cqw}
 .clanRoster ul{display:grid;grid-template-rows:repeat(7,1fr);flex:1;margin:0;padding:0;list-style:none}
 .clanRoster li+li{border-top:1px solid #fff2}
 .clanRoster li b{font-size:2.05cqw;margin-left:auto}
-.clanRoster li span{padding:.35cqw .65cqw;border-radius:.65cqw;background:#d8e7ff26}
-.member.ownerRow{background:#d8e7ff22;border-radius:.5cqw}
+.clanRoster li span{padding:.35cqw .65cqw;border-radius:.65cqw}
+.member.ownerRow>span:nth-child(3){color:#ffe0b6}
 #card.progressPage{grid-template-columns:29fr 34fr 34fr;grid-template-rows:repeat(4,1fr)}
 .gauge,.duelist,.versus,.live{flex-direction:column;justify-content:center;gap:1cqw}
 .gauge{grid-row:1/5;padding:2.35cqw 2cqw;justify-content:space-between}
 .gauge .over{font-size:2.3cqw;font-weight:700}
-.ring{height:18cqw;width:18cqw;padding:1.18cqw;display:grid;place-items:stretch;background:conic-gradient(#dbf6ff,#9ec6fc var(--pct),#ffffff22 0);border-radius:50%;margin:1cqw 0;box-shadow:0 0 0 1px #fff3,0 .6cqw 1.3cqw #0004}
-.ring>div{border-radius:50%;background:radial-gradient(ellipse at 20% 5%,#505263,#191b25);box-shadow:inset 0 .35cqw .7cqw #0005;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.ring{position:relative;height:18cqw;width:18cqw;padding:1.18cqw;display:grid;place-items:stretch;border-radius:50%;margin:1cqw 0;box-shadow:0 0 0 1px #fff3,0 .6cqw 1.3cqw #0004}
+.ring::before{
+  content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:conic-gradient(#dbf6ff,#9ec6fc var(--pct),#ffffff22 0);
+  mask:radial-gradient(circle closest-side,transparent calc(100% - 1.18cqw),#000 calc(100% - 1.18cqw + 1px));
+}
+.ring>div{display:flex;align-items:center;justify-content:center;flex-direction:column}
 .ring b{font-size:4.45cqw;letter-spacing:-.25cqw}
 .ring span{font-size:1.62cqw;color:#d6d8e6}
 .gauge strong,.gauge em{font-size:2.85cqw}.gauge .muted{margin-top:-1.2cqw;font-size:1.64cqw}
@@ -92,13 +97,13 @@ footer{justify-content:space-between;font-size:1.44cqw}
 .skill i{height:.97cqw;width:.97cqw;border-radius:50%;background:var(--c);box-shadow:0 0 1cqw var(--c)}
 .skill span{font-size:2.08cqw;font-weight:700}
 #card.comparePage{grid-template:1fr /26fr 43fr 26fr}
-#card.comparePage .pane{align-self:center;background:#10121c55}
+#card.comparePage .pane{align-self:center}
 #card.comparePage .versus{height:40cqw}
 #card.comparePage .duelist{height:37cqw;padding:2cqw 1cqw;gap:1cqw}
 .duelist .brand{margin-bottom:.65cqw}
 .cmpAvatar{width:13cqw;height:13cqw;object-fit:cover;border-radius:50%;border:.35cqw solid var(--accent);box-shadow:0 .5cqw 1.75cqw #0006,0 0 2cqw color-mix(in srgb,var(--accent),transparent 60%);margin-bottom:.8cqw}
 .duelist b{font-size:2.95cqw;letter-spacing:-.12cqw}
-.rankmedal{gap:.9cqw;margin-top:2.1cqw;border:1px solid #ffffff42;box-shadow:inset 0 .2cqw .75cqw #fff1;background:#08091433;border-radius:3cqw;padding:1cqw 2cqw;color:var(--accent);font-size:2.3cqw;font-weight:800}
+.rankmedal{gap:.9cqw;margin-top:2.1cqw;border:1px solid #ffffff42;box-shadow:inset 0 .2cqw .75cqw #fff1;border-radius:3cqw;padding:1cqw 2cqw;color:var(--accent);font-size:2.3cqw;font-weight:800}
 .rankmedal svg{width:2.5cqw;height:2.5cqw}
 .versus{padding:2.2cqw 2.7cqw 2.95cqw;justify-content:space-between}
 /* Keep the gradient under the overhanging glyphs of the synthetic italic. */
@@ -118,7 +123,7 @@ footer{justify-content:space-between;font-size:1.44cqw}
 .run>svg{margin-left:auto;color:#cccdda}
 #card.topPage{grid-template:7.55cqw 22cqw 1fr /repeat(3,1fr)}
 .winner{flex-direction:column;justify-content:center;gap:.68cqw;--medal:#e2edff}
-.winner.w1{grid-area:2/2;--medal:#ffe197;background:linear-gradient(145deg,#c59e5723,#321c0730)}
+.winner.w1{grid-area:2/2;--medal:#ffe197}
 .winner.w2{grid-area:2/1}.winner.w3{grid-area:2/3;--medal:#f4b39b}
 .medal{color:var(--medal);font-size:1.94cqw;font-weight:800;gap:.45cqw}
 .winnerPhoto{width:7.35cqw;height:7.35cqw;display:grid;place-items:center;background:linear-gradient(140deg,#696779,#1f202d);object-fit:cover;border-radius:50%;border:.23cqw solid var(--medal);box-shadow:0 .25cqw .9cqw #1118,0 0 1.45cqw color-mix(in srgb,var(--medal),transparent 75%);font-size:3.35cqw;font-weight:800}

@@ -32,7 +32,7 @@ if(second){
  cover(art,0,W);
 }
  // Sample each side of the actual crop, excluding the divider.
- const colors=paint.getImageData(0,0,W,H).data;
+ const image=paint.getImageData(0,0,W,H),colors=image.data;
  const dividerAt=y=>(.58-.16*y/H)*W;
  function bannerAccent(right) {
    const offset=[0,0,0];
@@ -57,20 +57,39 @@ if(second){
  [leftAccent,rightAccent].forEach((accent,i)=>{
    duelists[i]?.style.setProperty('--glass-accent',accentColor(accent));
  });
- // All sampling takes place in the same fixed-size coordinate space as the banner.
- const getPixels=()=>ctx.getImageData(0,0,W,H).data;
- function blurred(amount) {
-   ctx.filter='blur('+amount+'px)';
-   ctx.drawImage(composition,0,0);
-   return getPixels();
- }
- ctx.drawImage(composition,0,0);
- const sharp=colors, edge=blurred(2.4), backdrop=blurred(5), frost=blurred(14);
- ctx.filter='none';
- const output=ctx.createImageData(W,H), out=output.data;
  const clamp=x=>Math.max(0,Math.min(1,x));
  const smooth=t=>t*t*(3-2*t);
- const material=mode==='land'?0.32:mode==='clan'?0.28:mode==='duel'?0.27:0.21;
+ const output=ctx.createImageData(W,H),out=output.data;
+ // Exposed and refracted areas share one graded image. A soft shoulder
+ // reserves contrast for text by scaling the bright pixels equally in RGB.
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   const k=(y*W+x)*4,u=x/W,v=y/H;
+   let light=.58-.18*v-.24*(u-.5)**2;
+   let shoulder=1;
+   if(mode==='land'){
+     const shade=clamp((v-.4)*2.3),left=clamp((.62-u)*2.3);
+     light=Math.max(.22,(1-.48*shade-.76*left)*(background==='daily'?.92:1.09));
+     shoulder=Math.max(shade,left);
+   }
+   if(mode==='clan')light=.78;
+   if(mode==='podium')light=.51;
+   if(mode==='duel')light=.84;
+   const luma=(.2126*colors[k]+.7152*colors[k+1]+.0722*colors[k+2])*light;
+   const excess=Math.max(0,luma-82);
+   const compression=excess/(excess+22);
+   const gain=light*(1-shoulder*excess*compression/Math.max(1,luma))*.88;
+   for(let ch=0;ch<3;ch++)colors[k+ch]*=gain;
+ }
+ paint.putImageData(image,0,0);
+ ctx.drawImage(composition,0,0);
+ ctx.filter='blur(3px)';
+ ctx.drawImage(composition,0,0);
+ ctx.filter='none';
+ const soft=ctx.getImageData(0,0,W,H).data;
+ out.set(colors);
+ for(let k=0;k<out.length;k+=4){
+   for(let ch=0;ch<3;ch++)out[k+ch]+=(soft[k+ch]-colors[k+ch])*.28;
+ }
  const sample=(x,y)=>(Math.min(H-1,Math.max(0,Math.round(y)))*W+
                        Math.min(W-1,Math.max(0,Math.round(x))))*4;
  const rect=card.getBoundingClientRect(), scale=W/rect.width;
@@ -106,26 +125,14 @@ if(second){
      else{facet(a,b,d);facet(a,d,c)}
    }
  }
- const normals=getPixels();
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-   const k=(y*W+x)*4,u=x/W,v=y/H;
-   let light=.44-.18*v-.24*(u-.5)**2;
-   if(mode==='land')light=(1-.48*clamp((v-.4)*2.3)-.76*clamp((.62-u)*2.3))*(background==='daily'?.92:1.09);
-   if(mode==='clan')light=.78;
-   if(mode==='podium')light=.51;
-   if(mode==='duel')light=.84;
-   const lum=Math.max(.16,light),grain=random()*1.5;
-   out[k]=backdrop[k]*lum+9+grain;
-   out[k+1]=backdrop[k+1]*lum+9+grain;
-   out[k+2]=backdrop[k+2]*lum+9+grain;
-   out[k+3]=255;
- }
+ const normals=ctx.getImageData(0,0,W,H).data;
  for(const p of panes){
    const cx=p.x+p.w/2,cy=p.y+p.h/2;
-   const bevel=Math.min(26,p.h*.119,p.r*.75);
+   const bevel=Math.min(22,p.h*.12,p.r*.7);
    const cut=Math.min(p.w,p.h)*.62;
-   for(let y=Math.max(0,Math.floor(p.y));y<p.y+p.h;y++){
-     for(let x=Math.max(0,Math.floor(p.x));x<p.x+p.w;x++){
+   if(!bevel||!cut)continue;
+   for(let y=Math.max(0,Math.floor(p.y));y<Math.min(H,p.y+p.h);y++){
+     for(let x=Math.max(0,Math.floor(p.x));x<Math.min(W,p.x+p.w);x++){
        const ix=4*(y*W+x),px=x-cx,py=y-cy;
        // Signed distance to a rounded rectangle and outward surface normal.
        const dx=Math.abs(px)-p.w/2+p.r,dy=Math.abs(py)-p.h/2+p.r;
@@ -136,55 +143,33 @@ if(second){
        const ny=Math.sign(py)*(len?ay/len:dy>=dx?1:0);
        const fx=x-p.x,fy=y-p.y;
        const corner=clamp(1-Math.min(fx+fy*.70,(p.w-fx)+(p.h-fy)*.70)/cut);
-       const facetWeight=.07+.72*corner+.26*clamp(1-depth/84);
+       const facetWeight=.05+.56*corner+.19*clamp(1-depth/70);
        const rotation=(normals[ix+2]-128)/127;
-       const tiltX=(normals[ix]-128)*.19*facetWeight;
-       const tiltY=(normals[ix+1]-128)*.19*facetWeight;
+       const tiltX=(normals[ix]-128)*.10*facetWeight;
+       const tiltY=(normals[ix+1]-128)*.10*facetWeight;
        const near=clamp(1-depth/bevel);
        // Refract all channels together so high-contrast edges stay neutral.
        const sine=near*near*(2-near);
        const ray=Math.asin(sine)-Math.asin(sine/1.49);
-       const shift=Math.tan(ray)*Math.min(74,bevel*2.7);
-       const sx=x-px*.024-nx*shift+tiltX,sy=y-py*.024-ny*shift+tiltY;
-       const off=sample(sx,sy);
-       const gleam=clamp(1-(fx/p.w*.7+fy/p.h)*1.4);
-       const wash=14+gleam*17+corner*8+(random()-.5)*2;
-       const plane=rotation*facetWeight;
-       const frostMix=mode==='land'?.60:.75;
-       const basal=wash+plane*27;
-       // A broad soft field under the text gives way to a clear optical rim.
-       const mix=material*(1+plane*.49);
-       const red=basal+mix*(frost[off]*frostMix+edge[off]*(1-frostMix));
-       const green=basal+mix*(frost[off+1]*frostMix+edge[off+1]*(1-frostMix));
-       const blue=basal+mix*(frost[off+2]*frostMix+edge[off+2]*(1-frostMix));
-       if(depth>=bevel){out[ix]=red;out[ix+1]=green;out[ix+2]=blue;continue}
-       const light=nx*.59+ny*.81;
-       const highlight=Math.pow(Math.abs(light),6);
-       const glint=.5+.5*Math.cos((fx*.78+fy)*.016+cx*.005);
-       const specular=highlight*(.43+.57*glint);
-       const whiteLine=Math.exp(-((depth-1.25)**2)/1.52)*(42+145*specular+58*glint);
-       const innerLine=Math.exp(-((depth-bevel*.55)**2)/(bevel*.74))*specular*27;
-       const shine=whiteLine+innerLine+specular*near**4*89-17*near**2;
-       const clarity=smooth(near);
-       const prism=clarity*(.58+.42*glint);
-       const accentMix=second?smooth(clamp(.5+(x-dividerAt(y))/56)):0;
+       const shift=Math.tan(ray)*bevel*2.5;
+       const off=sample(x-nx*shift+tiltX,y-ny*shift+tiltY);
+       const blurMix=.54+.12*corner-.35*smooth(near);
+       const transmission=1+rotation*facetWeight*.075;
+       let shine=0;
+       if(near>0){
+         const light=nx*.59+ny*.81;
+         const glint=.5+.5*Math.cos((fx*.78+fy)*.016+cx*.005);
+         const specular=Math.abs(light)**6*(.43+.57*glint);
+         const outer=Math.exp(-((depth-1.25)**2)/1.52)*(26+82*specular+27*glint);
+         const inner=Math.exp(-((depth-bevel*.55)**2)/(bevel*.74))*specular*17;
+         shine=outer+inner+specular*near**4*35-10*near**2;
+       }
        for(let ch=0;ch<3;ch++){
          const idx=off+ch;
-         const refraction=.34*edge[idx]+.14*sharp[idx];
-         const base=ch===0?red:ch===1?green:blue;
-         const tint=leftAccent[ch]+(rightAccent[ch]-leftAccent[ch])*accentMix;
-         out[ix+ch]=base*(1-.83*clarity)+clarity*refraction+shine+
-           prism*12+tint*(.20*clarity+.45*clamp(whiteLine/140));
+         out[ix+ch]=(colors[idx]+(soft[idx]-colors[idx])*blurMix)*transmission+shine;
        }
      }
    }
  }
  ctx.putImageData(output,0,0);
- for(const el of card.querySelectorAll('.pane')){
-   el.addEventListener('pointermove',ev=>{
-     const box=el.getBoundingClientRect();
-     el.style.setProperty('--x',ev.clientX-box.x+'px');
-     el.style.setProperty('--y',ev.clientY-box.y+'px');
-   });
- }
 }

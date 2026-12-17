@@ -106,14 +106,10 @@ async function checkGeometry(browser) {
           if (pane.scrollHeight > pane.clientHeight + 1 || pane.scrollWidth > pane.clientWidth + 1) {
             problems.push(pane.className + ' overflow ' + [pane.scrollWidth - pane.clientWidth, pane.scrollHeight - pane.clientHeight]);
           }
-          // Only the canvas samples banner colours. A CSS tint here would
-          // recolour every banner, including black-and-white ones.
+          // A neutral CSS gradient can still hide the banner.
           const style = getComputedStyle(pane);
-          const fill = style.backgroundColor + ' ' + style.backgroundImage;
-          for (const [color, r, g, b, alpha] of fill.matchAll(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/g)) {
-            if (Math.max(r, g, b) - Math.min(r, g, b) > 3 || Number(alpha ?? 1) >= 1) {
-              problems.push(pane.className + ' tinted or opaque fill ' + color);
-            }
+          if (style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.backgroundImage !== 'none') {
+            problems.push(pane.className + ' has a CSS fill');
           }
         }
         if (card.classList.contains('profile')) {
@@ -169,6 +165,45 @@ async function checkGeometry(browser) {
   }
 }
 
+// Compare the same pixels with and without the lens. Checking CSS alone
+// misses a grey overlay painted directly into the canvas.
+async function checkGlass(page) {
+  const banner = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 260;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#bf3818';
+    ctx.fillRect(0, 0, 240, 260);
+    ctx.fillStyle = '#15499f';
+    ctx.fillRect(240, 0, 240, 260);
+    return canvas.toDataURL();
+  });
+  await page.setContent(await cardHtml({ view: 'home', player }, async () => banner));
+  await page.waitForFunction(() => window.readyView === true, undefined, { timeout: 6000 });
+  const samples = await page.evaluate(async () => {
+    const canvas = document.querySelector('#optics');
+    const rect = canvas.getBoundingClientRect();
+    const ctx = canvas.getContext('2d');
+    const points = ['.homeDaily', '.homeLive'].map(selector => {
+      const box = document.querySelector(selector).getBoundingClientRect();
+      return [(box.left + box.width / 2 - rect.left) * canvas.width / rect.width,
+        (box.top + box.height / 2 - rect.top) * canvas.height / rect.height];
+    });
+    const read = () => points.map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3));
+    const glass = read();
+    document.querySelectorAll('.pane').forEach(pane => pane.classList.remove('pane'));
+    await drawGlass(key, mode, revision);
+    return { glass, backdrop: read() };
+  });
+  for (const [i, rgb] of samples.glass.entries()) {
+    const base = samples.backdrop[i];
+    assert.ok(Math.max(...base) - Math.min(...base) > 30, 'Missing test banner');
+    assert.ok(rgb.every((value, c) => Math.abs(value - base[c]) < 10), JSON.stringify(samples));
+  }
+  console.log('Glass preserves warm and cool banner colours');
+}
+
 let browser;
 const fixtureRoot = process.env.CARD_FIXTURES ?? fileURLToPath(new URL('../docs/mockups/', import.meta.url));
 const missing = new Set();
@@ -203,6 +238,8 @@ try {
   await checkGeometry(browser);
   const page = await browser.newPage({ viewport: { width: 980, height: 600 }, offline: true });
   try {
+    await checkGlass(page);
+    await page.goto('about:blank');
     await page.setContent(await cardHtml({ view: 'compare', player, other }, async () => ''));
     await page.waitForFunction(() => window.readyView === true);
     const bounds = await page.locator('.vs').evaluate((element) => {
